@@ -2,6 +2,7 @@
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/rba-tables.css') }}">
     <link rel="stylesheet" href="{{ asset('css/rba-perubahan.css') }}">
+    @include('partials.rba-agregat-styles')
 @endsection
 @section('content')
 @include('partials.rba-tahun-filter', ['tahunRba' => $tahun])
@@ -144,23 +145,184 @@
         </div>
     @endforeach
 </div>
+@php
+    $user = auth()->user();
+    $isPerencanaanOrSuperuser = $isPerencanaanOrSuperuser ?? ($user->hasAnyRole(['Superuser', 'Perencanaan', 'Dinas', 'Dinas Kesehatan']) || $user->isDinasKesehatan());
+    $isAllBlud = $isAllBlud ?? ($isPerencanaanOrSuperuser && (!request()->has('puskesmas') || request('puskesmas') == ''));
+    $filledUnitCount = collect($agregatRingkasan ?? [])->filter(fn ($r) => ($r['pendapatan'] ?? 0) != 0 || ($r['belanja'] ?? 0) != 0 || ($r['penerimaan_pembiayaan'] ?? 0) != 0 || ($r['pengeluaran_pembiayaan'] ?? 0) != 0)->count();
+@endphp
 <div class="card rba-budget rba-change">
     <div class="card-body">
         <div class="rba-toolbar">
-            @if(Auth::user()->hasRole('Superuser'))
-                <form action="{{ route('rba-perubahan.ringkasan') }}" method="GET" class="rba-filter rba-filter--summary">
+            @if($isPerencanaanOrSuperuser)
+                <form action="{{ route('rba-perubahan.ringkasan') }}" method="GET" class="rba-filter rba-filter--summary d-flex align-items-center gap-2">
                     <input type="hidden" name="tahun" value="{{ $tahun }}">
-                    <label for="puskesmas" class="form-label mb-0">Unit BLUD</label>
-                    <select name="puskesmas" id="puskesmas" class="form-select">
-                        <option value="">Semua Unit BLUD</option>
+                    <label for="puskesmas" class="form-label mb-0 fw-semibold text-nowrap"><i class="ri-hospital-line me-1 text-primary"></i>Unit BLUD:</label>
+                    <select name="puskesmas" id="puskesmas" class="form-select form-select-sm" style="min-width: 240px;" onchange="this.form.submit()">
+                        <option value="">Semua Unit BLUD (Rekap Agregat)</option>
                         @foreach($puskesmasList as $pusk)<option value="{{ $pusk->nama }}" @selected(request('puskesmas') === $pusk->nama)>{{ $pusk->nama }}</option>@endforeach
                     </select>
-                    <button type="submit" class="btn btn-primary">Filter</button>
-                    @if(request()->filled('puskesmas'))<a href="{{ route('rba-perubahan.ringkasan', ['tahun' => $tahun]) }}" class="btn btn-outline-secondary">Reset</a>@endif
+                    @if(request()->filled('puskesmas'))<a href="{{ route('rba-perubahan.ringkasan', ['tahun' => $tahun]) }}" class="btn btn-sm btn-outline-secondary" title="Kembali ke rekap agregat seluruh BLUD"><i class="ri-refresh-line me-1"></i>Semua BLUD</a>@endif
                 </form>
             @endif
             <div class="rba-toolbar-actions"><a href="{{ route('rba-perubahan.ringkasan.pdf', ['tahun' => $tahun, 'puskesmas' => request('puskesmas')]) }}" class="btn btn-success"><i class="ri-file-pdf-2-line" aria-hidden="true"></i> Unduh PDF</a></div>
         </div>
+
+        @if($isAllBlud)
+            <div class="rba-agregat-header">
+                <div>
+                    <h5 class="rba-agregat-title">
+                        <i class="ri-table-2 text-primary"></i>
+                        <span>Matriks Kumulatif Ringkasan Perubahan RBA Seluruh BLUD</span>
+                    </h5>
+                    <p class="rba-agregat-subtitle">
+                        Tahun Anggaran <strong>{{ $tahun }}</strong> · Klik nama Puskesmas atau tombol <strong>Rincian</strong> untuk membuka rincian perbandingan perubahan per unit BLUD.
+                    </p>
+                </div>
+                <div class="rba-agregat-controls">
+                    <div class="rba-agregat-search">
+                        <i class="ri-search-line"></i>
+                        <input type="search" class="form-control form-control-sm" placeholder="Cari Puskesmas / BLUD..." aria-label="Cari Puskesmas" oninput="filterAgregatRows(this, 'agregat-ringkasan-perubahan-table')">
+                    </div>
+                    <span class="badge bg-primary-subtle text-primary px-3 py-2 fs-12">
+                        <i class="ri-hospital-line me-1"></i>{{ $filledUnitCount }} / {{ count($agregatRingkasan ?? []) }} Unit Terisi
+                    </span>
+                </div>
+            </div>
+
+            <div class="table-responsive rba-table-wrap" role="region" aria-label="Tabel Kumulatif Ringkasan Perubahan RBA Seluruh BLUD" tabindex="0">
+                <table class="table align-middle rba-table rba-table--agregat" id="agregat-ringkasan-perubahan-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="text-center" style="width: 48px;">No</th>
+                            <th scope="col">
+                                <div class="agregat-col-header agregat-col-header--start">
+                                    <span class="agregat-col-code">UNIT BLUD</span>
+                                    <span class="agregat-col-label">Nama Puskesmas / Unit BLUD</span>
+                                </div>
+                            </th>
+                            <th scope="col" class="text-end">
+                                <div class="agregat-col-header">
+                                    <span class="agregat-col-code">4</span>
+                                    <span class="agregat-col-label">Pendapatan (Rp)</span>
+                                </div>
+                            </th>
+                            <th scope="col" class="text-end">
+                                <div class="agregat-col-header">
+                                    <span class="agregat-col-code">5</span>
+                                    <span class="agregat-col-label">Belanja (Rp)</span>
+                                </div>
+                            </th>
+                            <th scope="col" class="text-end">
+                                <div class="agregat-col-header">
+                                    <span class="agregat-col-code">4 - 5</span>
+                                    <span class="agregat-col-label">Surplus / Defisit (Rp)</span>
+                                </div>
+                            </th>
+                            <th scope="col" class="text-end">
+                                <div class="agregat-col-header">
+                                    <span class="agregat-col-code">6.1</span>
+                                    <span class="agregat-col-label">Penerimaan Pembiayaan (Rp)</span>
+                                </div>
+                            </th>
+                            <th scope="col" class="text-end">
+                                <div class="agregat-col-header">
+                                    <span class="agregat-col-code">6.2</span>
+                                    <span class="agregat-col-label">Pengeluaran Pembiayaan (Rp)</span>
+                                </div>
+                            </th>
+                            <th scope="col" class="text-end">
+                                <div class="agregat-col-header">
+                                    <span class="agregat-col-code">NETTO</span>
+                                    <span class="agregat-col-label">Pembiayaan Netto (Rp)</span>
+                                </div>
+                            </th>
+                            <th scope="col" class="text-end agregat-total-col">
+                                <div class="agregat-col-header">
+                                    <span class="agregat-col-code agregat-col-code--total">SILPA</span>
+                                    <span class="agregat-col-label text-success">SiLPA (Rp)</span>
+                                </div>
+                            </th>
+                            <th scope="col" class="text-center" style="width: 95px;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($agregatRingkasan ?? [] as $idx => $row)
+                            @php
+                                $pVal = (float) ($row['pendapatan'] ?? 0);
+                                $bVal = (float) ($row['belanja'] ?? 0);
+                                $sdVal = (float) ($row['surplus_defisit'] ?? 0);
+                                $ftVal = (float) ($row['penerimaan_pembiayaan'] ?? 0);
+                                $fkVal = (float) ($row['pengeluaran_pembiayaan'] ?? 0);
+                                $fnVal = (float) ($row['pembiayaan_netto'] ?? 0);
+                                $sVal = (float) ($row['silpa'] ?? 0);
+                            @endphp
+                            <tr data-unit-name="{{ strtolower($row['nama']) }}">
+                                <td class="text-center text-muted fw-semibold">{{ $idx + 1 }}</td>
+                                <td>
+                                    <div class="agregat-unit-cell">
+                                        <a href="{{ route('rba-perubahan.ringkasan', ['puskesmas' => $row['nama'], 'tahun' => $tahun]) }}" class="agregat-unit-link" title="Lihat rincian perubahan ringkasan {{ $row['nama'] }}">
+                                            <span class="agregat-unit-icon"><i class="ri-hospital-line"></i></span>
+                                            <span>{{ $row['nama'] }}</span>
+                                        </a>
+                                    </div>
+                                </td>
+                                <td class="text-end rba-amount {{ $pVal != 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($pVal, 2, ',', '.') }}</td>
+                                <td class="text-end rba-amount {{ $bVal != 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($bVal, 2, ',', '.') }}</td>
+                                <td class="text-end rba-amount {{ $sdVal < 0 ? 'text-danger fw-semibold' : ($sdVal > 0 ? 'agregat-val-positive' : 'agregat-val-zero') }}">{{ number_format($sdVal, 2, ',', '.') }}</td>
+                                <td class="text-end rba-amount {{ $ftVal != 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($ftVal, 2, ',', '.') }}</td>
+                                <td class="text-end rba-amount {{ $fkVal != 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($fkVal, 2, ',', '.') }}</td>
+                                <td class="text-end rba-amount {{ $fnVal < 0 ? 'text-danger fw-semibold' : ($fnVal > 0 ? 'agregat-val-positive' : 'agregat-val-zero') }}">{{ number_format($fnVal, 2, ',', '.') }}</td>
+                                <td class="text-end rba-amount agregat-total-col fw-bold {{ $sVal < 0 ? 'text-danger' : ($sVal > 0 ? 'text-success' : 'agregat-val-zero') }}">{{ number_format($sVal, 2, ',', '.') }}</td>
+                                <td class="text-center">
+                                    <a href="{{ route('rba-perubahan.ringkasan', ['puskesmas' => $row['nama'], 'tahun' => $tahun]) }}" class="btn btn-sm btn-soft-primary px-2 py-1" title="Lihat rincian perubahan ringkasan {{ $row['nama'] }}">
+                                        <i class="ri-eye-line me-1"></i>Rincian
+                                    </a>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="10" class="text-center text-muted p-4">Belum ada data ringkasan perubahan RBA untuk tahun anggaran {{ $tahun }}.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold">
+                            <th scope="row" colspan="2" class="text-center">TOTAL KESELURUHAN</th>
+                            <td class="text-end rba-amount">{{ number_format($totalAgregatRingkasan['pendapatan'] ?? 0, 2, ',', '.') }}</td>
+                            <td class="text-end rba-amount">{{ number_format($totalAgregatRingkasan['belanja'] ?? 0, 2, ',', '.') }}</td>
+                            <td class="text-end rba-amount {{ ($totalAgregatRingkasan['surplus_defisit'] ?? 0) < 0 ? 'text-danger' : '' }}">{{ number_format($totalAgregatRingkasan['surplus_defisit'] ?? 0, 2, ',', '.') }}</td>
+                            <td class="text-end rba-amount">{{ number_format($totalAgregatRingkasan['penerimaan_pembiayaan'] ?? 0, 2, ',', '.') }}</td>
+                            <td class="text-end rba-amount">{{ number_format($totalAgregatRingkasan['pengeluaran_pembiayaan'] ?? 0, 2, ',', '.') }}</td>
+                            <td class="text-end rba-amount">{{ number_format($totalAgregatRingkasan['pembiayaan_netto'] ?? 0, 2, ',', '.') }}</td>
+                            <td class="text-end rba-amount fs-6 {{ ($totalAgregatRingkasan['silpa'] ?? 0) < 0 ? 'text-danger' : 'text-success' }}">{{ number_format($totalAgregatRingkasan['silpa'] ?? 0, 2, ',', '.') }}</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <script>
+                function filterAgregatRows(input, tableId) {
+                    var q = (input.value || '').toLowerCase().trim();
+                    var rows = document.querySelectorAll('#' + tableId + ' tbody tr[data-unit-name]');
+                    rows.forEach(function (tr) {
+                        var name = tr.getAttribute('data-unit-name') || '';
+                        tr.style.display = (!q || name.indexOf(q) !== -1) ? '' : 'none';
+                    });
+                }
+            </script>
+        @else
+            @if($isPerencanaanOrSuperuser)
+                <div class="rba-unit-banner">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="ri-hospital-fill fs-18"></i>
+                        <span>Menampilkan Rincian Ringkasan Perubahan RBA Unit BLUD: <strong>{{ request('puskesmas') ?: auth()->user()->upt }}</strong></span>
+                    </div>
+                    <a href="{{ route('rba-perubahan.ringkasan', ['tahun' => $tahun]) }}" class="btn btn-sm btn-info text-white">
+                        <i class="ri-arrow-left-line me-1"></i> Kembali ke Rekap Agregat Seluruh BLUD
+                    </a>
+                </div>
+            @endif
         <h5 class="visually-hidden" id="ringkasan-perubahan-table-title">Ringkasan Perubahan RBA</h5>
         <div class="table-responsive rba-table-wrap" role="region" aria-labelledby="ringkasan-perubahan-table-title" tabindex="0">
             <table class="table align-middle rba-table rba-table--summary-change">
@@ -196,6 +358,7 @@
                 </tfoot>
             </table>
         </div>
+        @endif
     </div>
 </div>
 @endsection

@@ -15,7 +15,93 @@
     </style>
 </head>
 <body>
+@if($isAllBlud ?? false)
+<table style="width: 100%; border: 1px solid black; margin-bottom: -1px;">
+    <tr>
+        <td style="width: 15%; text-align: center; border-right: none;">
+            @php
+                $logoPath = public_path('images/logo_sukabumi.png');
+                if(!file_exists($logoPath)) $logoPath = public_path('images/logo-pemkot.png');
+            @endphp
+            @if(file_exists($logoPath))
+                <img src="{{ $logoPath }}" style="width: 70px;" alt="Logo">
+            @endif
+        </td>
+        <td style="width: 70%; text-align: center; border-right: none; border-left: none;">
+            <div style="font-size: 14px; font-weight: bold;">PEMERINTAH KOTA SUKABUMI</div>
+            <div style="font-size: 14px; font-weight: bold;">DINAS KESEHATAN</div>
+            <div style="font-size: 16px; font-weight: bold;">REKAPITULASI RINGKASAN RBA SELURUH BLUD</div>
+            <div style="font-size: 11px;">Kota Sukabumi</div>
+        </td>
+        <td style="width: 15%; border-left: none;"></td>
+    </tr>
+    <tr>
+        <td colspan="3" class="text-center font-bold" style="border-top: 1px solid black;">
+            <div style="font-size: 13px;">RINGKASAN RENCANA BISNIS DAN ANGGARAN (RBA)</div>
+            <div style="font-size: 12px;">PENDAPATAN, BELANJA, PEMBIAYAAN &amp; SILPA SELURUH BLUD</div>
+            <div style="font-size: 12px;">TAHUN ANGGARAN {{ $tahun ?? date('Y') }}</div>
+        </td>
+    </tr>
+</table>
 
+<table style="width: 100%; font-size: 9.5px;">
+    <thead>
+        <tr style="background-color: #f2f2f2;">
+            <th style="width: 4%; text-align: center;">No</th>
+            <th style="text-align: left; width: 20%;">Nama Puskesmas / Unit BLUD</th>
+            <th style="width: 11%; text-align: right;">Pendapatan (Rp)</th>
+            <th style="width: 11%; text-align: right;">Belanja (Rp)</th>
+            <th style="width: 11%; text-align: right;">Surplus / Defisit (Rp)</th>
+            <th style="width: 11%; text-align: right;">Penerimaan Pembiayaan (Rp)</th>
+            <th style="width: 10%; text-align: right;">Pengeluaran Pembiayaan (Rp)</th>
+            <th style="width: 11%; text-align: right;">Pembiayaan Netto (Rp)</th>
+            <th style="width: 11%; text-align: right;">SiLPA (Rp)</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach($agregatRingkasan ?? [] as $idx => $row)
+            <tr>
+                <td class="text-center">{{ $idx + 1 }}</td>
+                <td>{{ $row['nama'] }}</td>
+                <td class="text-right">{{ number_format($row['pendapatan'] ?? 0, 0, ',', '.') }}</td>
+                <td class="text-right">{{ number_format($row['belanja'] ?? 0, 0, ',', '.') }}</td>
+                <td class="text-right">{{ number_format($row['surplus_defisit'] ?? 0, 0, ',', '.') }}</td>
+                <td class="text-right">{{ number_format($row['penerimaan_pembiayaan'] ?? 0, 0, ',', '.') }}</td>
+                <td class="text-right">{{ number_format($row['pengeluaran_pembiayaan'] ?? 0, 0, ',', '.') }}</td>
+                <td class="text-right">{{ number_format($row['pembiayaan_netto'] ?? 0, 0, ',', '.') }}</td>
+                <td class="text-right font-bold">{{ number_format($row['silpa'] ?? 0, 0, ',', '.') }}</td>
+            </tr>
+        @endforeach
+    </tbody>
+    <tfoot>
+        <tr style="background-color: #f2f2f2; font-weight: bold;">
+            <td colspan="2" class="text-center font-bold">TOTAL KESELURUHAN</td>
+            <td class="text-right font-bold">{{ number_format($totalAgregatRingkasan['pendapatan'] ?? 0, 0, ',', '.') }}</td>
+            <td class="text-right font-bold">{{ number_format($totalAgregatRingkasan['belanja'] ?? 0, 0, ',', '.') }}</td>
+            <td class="text-right font-bold">{{ number_format($totalAgregatRingkasan['surplus_defisit'] ?? 0, 0, ',', '.') }}</td>
+            <td class="text-right font-bold">{{ number_format($totalAgregatRingkasan['penerimaan_pembiayaan'] ?? 0, 0, ',', '.') }}</td>
+            <td class="text-right font-bold">{{ number_format($totalAgregatRingkasan['pengeluaran_pembiayaan'] ?? 0, 0, ',', '.') }}</td>
+            <td class="text-right font-bold">{{ number_format($totalAgregatRingkasan['pembiayaan_netto'] ?? 0, 0, ',', '.') }}</td>
+            <td class="text-right font-bold">{{ number_format($totalAgregatRingkasan['silpa'] ?? 0, 0, ',', '.') }}</td>
+        </tr>
+    </tfoot>
+</table>
+
+<div style="page-break-inside: avoid; margin-top: 30px;">
+    <table style="width: 100%; border: none;">
+        <tr>
+            <td style="width: 60%; border: none;"></td>
+            <td style="width: 40%; text-align: left; border: none; padding-left: 50px;">
+                Sukabumi, {{ now()->setTimezone('Asia/Jakarta')->locale('id')->translatedFormat('d F Y') }}<br>
+                Kepala Dinas Kesehatan Kota Sukabumi<br>
+                <br><br><br><br>
+                <strong style="text-decoration: underline;">{{ $penandatangan->kepala ?? 'Nama Lengkap' }}</strong><br>
+                NIP. {{ $penandatangan->nip_kapus ?? '_______________' }}
+            </td>
+        </tr>
+    </table>
+</div>
+@else
 @php
     if (!function_exists('aggregateDataByPrefixPdf')) {
         function aggregateDataByPrefixPdf($groupedData, $isBelanja = false, $isPerubahan = false) {
@@ -293,6 +379,7 @@
         </tr>
     </table>
 </div>
+@endif
 
 </body>
 </html>
