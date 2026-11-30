@@ -1493,6 +1493,72 @@ class RoController extends Controller
     //     );
     // }
 
+    private function buildRingkasanAgregat(array $pendapatan, array $belanja, array $pembiayaan, $puskesmasList, bool $isAllBlud): array
+    {
+        $agregatRingkasan = [];
+        $totalAgregatRingkasan = [
+            'pendapatan' => 0.0,
+            'belanja' => 0.0,
+            'surplus_defisit' => 0.0,
+            'penerimaan_pembiayaan' => 0.0,
+            'pengeluaran_pembiayaan' => 0.0,
+            'pembiayaan_netto' => 0.0,
+            'silpa' => 0.0,
+        ];
+
+        if (! $isAllBlud) {
+            return [$agregatRingkasan, $totalAgregatRingkasan];
+        }
+
+        $pendapatanByNama = collect($pendapatan['agregatPuskesmas'] ?? [])->keyBy('nama');
+        $belanjaByNama = collect($belanja['agregatPuskesmas'] ?? [])->keyBy('nama');
+        $pembiayaanByNama = collect($pembiayaan['agregatPuskesmas'] ?? [])->keyBy('nama');
+
+        $allNames = collect($puskesmasList)
+            ->map(fn ($u) => trim((string) $u->nama))
+            ->merge($pendapatanByNama->keys())
+            ->merge($belanjaByNama->keys())
+            ->merge($pembiayaanByNama->keys())
+            ->filter(fn ($n) => $n !== '')
+            ->unique()
+            ->values();
+
+        foreach ($allNames as $nama) {
+            $pRow = $pendapatanByNama->get($nama, []);
+            $bRow = $belanjaByNama->get($nama, []);
+            $fRow = $pembiayaanByNama->get($nama, []);
+
+            $pTotal = (float) ($pRow['total'] ?? 0);
+            $bTotal = (float) ($bRow['total'] ?? 0);
+            $surplusDefisit = $pTotal - $bTotal;
+            $fTerima = (float) ($fRow['penerimaan_pembiayaan'] ?? 0);
+            $fKeluar = (float) ($fRow['pengeluaran_pembiayaan'] ?? 0);
+            $fNetto = $fTerima - $fKeluar;
+            $silpa = $surplusDefisit + $fNetto;
+
+            $agregatRingkasan[] = [
+                'nama' => $nama,
+                'pendapatan' => $pTotal,
+                'belanja' => $bTotal,
+                'surplus_defisit' => $surplusDefisit,
+                'penerimaan_pembiayaan' => $fTerima,
+                'pengeluaran_pembiayaan' => $fKeluar,
+                'pembiayaan_netto' => $fNetto,
+                'silpa' => $silpa,
+            ];
+
+            $totalAgregatRingkasan['pendapatan'] += $pTotal;
+            $totalAgregatRingkasan['belanja'] += $bTotal;
+            $totalAgregatRingkasan['surplus_defisit'] += $surplusDefisit;
+            $totalAgregatRingkasan['penerimaan_pembiayaan'] += $fTerima;
+            $totalAgregatRingkasan['pengeluaran_pembiayaan'] += $fKeluar;
+            $totalAgregatRingkasan['pembiayaan_netto'] += $fNetto;
+            $totalAgregatRingkasan['silpa'] += $silpa;
+        }
+
+        return [$agregatRingkasan, $totalAgregatRingkasan];
+    }
+
     public function ringkasan()
     {
         $klasifikasiPendapatan = [
@@ -1510,13 +1576,17 @@ class RoController extends Controller
         $pembiayaan = $this->getPembiayaanData($klasifikasiPembiayaan, false, false);
 
         $tahun = TahunRba::selected();
-        $puskesmasList = [];
         $user = auth()->user();
-        if ($user->hasRole('Superuser')) {
-            $puskesmasList = UnitBlud::orderBy('nama')->get();
-        }
+        $isPerencanaanOrSuperuser = $user->hasAnyRole(['Superuser', 'Perencanaan', 'Dinas', 'Dinas Kesehatan']) || $user->isDinasKesehatan();
+        $isAllBlud = $isPerencanaanOrSuperuser && (!request()->has('puskesmas') || request('puskesmas') == '');
+        $puskesmasList = $isPerencanaanOrSuperuser ? UnitBlud::orderBy('nama')->get() : collect();
 
-        return view('rba-ringkasan', compact('pendapatan', 'belanja', 'pembiayaan', 'tahun', 'puskesmasList'));
+        [$agregatRingkasan, $totalAgregatRingkasan] = $this->buildRingkasanAgregat($pendapatan, $belanja, $pembiayaan, $puskesmasList, $isAllBlud);
+
+        return view('rba-ringkasan', compact(
+            'pendapatan', 'belanja', 'pembiayaan', 'tahun', 'puskesmasList',
+            'isPerencanaanOrSuperuser', 'isAllBlud', 'agregatRingkasan', 'totalAgregatRingkasan'
+        ));
     }
 
     public function downloadRingkasanPdf()
@@ -1530,14 +1600,24 @@ class RoController extends Controller
         $pembiayaan = $this->getPembiayaanData($klasifikasiPembiayaan, false, false);
         
         $user = auth()->user();
+        $isPerencanaanOrSuperuser = $user->hasAnyRole(['Superuser', 'Perencanaan', 'Dinas', 'Dinas Kesehatan']) || $user->isDinasKesehatan();
+        $isAllBlud = $isPerencanaanOrSuperuser && (!request()->has('puskesmas') || request('puskesmas') == '');
+        $puskesmasList = $isPerencanaanOrSuperuser ? UnitBlud::orderBy('nama')->get() : collect();
+        [$agregatRingkasan, $totalAgregatRingkasan] = $this->buildRingkasanAgregat($pendapatan, $belanja, $pembiayaan, $puskesmasList, $isAllBlud);
+
         $uptName = $user->upt;
-        if ($user->hasRole('Superuser') && request()->has('puskesmas') && request('puskesmas') != '') {
+        if ($isPerencanaanOrSuperuser && request()->has('puskesmas') && request('puskesmas') != '') {
             $uptName = request('puskesmas');
+        } elseif ($isAllBlud) {
+            $uptName = 'Seluruh BLUD Kota Sukabumi';
         }
         $penandatangan = \App\Models\UnitBlud::query()->whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $uptName))])->first();
         
         $tahun = TahunRba::selected();
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.rba-ringkasan', compact('pendapatan', 'belanja', 'pembiayaan', 'user', 'uptName', 'penandatangan', 'tahun'))->setPaper('a4', 'portrait');
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.rba-ringkasan', compact(
+            'pendapatan', 'belanja', 'pembiayaan', 'user', 'uptName', 'penandatangan', 'tahun',
+            'isAllBlud', 'agregatRingkasan', 'totalAgregatRingkasan'
+        ))->setPaper('a4', $isAllBlud ? 'landscape' : 'portrait');
         return $pdf->stream('Ringkasan_RBA_'.$uptName.'_'.$tahun.'.pdf');
     }
 
@@ -1558,13 +1638,17 @@ class RoController extends Controller
         $pembiayaan = $this->getPembiayaanData($klasifikasiPembiayaan, true, true);
 
         $tahun = TahunRba::selected();
-        $puskesmasList = [];
         $user = auth()->user();
-        if ($user->hasRole('Superuser')) {
-            $puskesmasList = UnitBlud::orderBy('nama')->get();
-        }
+        $isPerencanaanOrSuperuser = $user->hasAnyRole(['Superuser', 'Perencanaan', 'Dinas', 'Dinas Kesehatan']) || $user->isDinasKesehatan();
+        $isAllBlud = $isPerencanaanOrSuperuser && (!request()->has('puskesmas') || request('puskesmas') == '');
+        $puskesmasList = $isPerencanaanOrSuperuser ? UnitBlud::orderBy('nama')->get() : collect();
 
-        return view('rba-ringkasan-perubahan', compact('pendapatan', 'belanja', 'pembiayaan', 'tahun', 'puskesmasList'));
+        [$agregatRingkasan, $totalAgregatRingkasan] = $this->buildRingkasanAgregat($pendapatan, $belanja, $pembiayaan, $puskesmasList, $isAllBlud);
+
+        return view('rba-ringkasan-perubahan', compact(
+            'pendapatan', 'belanja', 'pembiayaan', 'tahun', 'puskesmasList',
+            'isPerencanaanOrSuperuser', 'isAllBlud', 'agregatRingkasan', 'totalAgregatRingkasan'
+        ));
     }
 
     public function downloadRingkasanPerubahanPdf()
@@ -1578,14 +1662,24 @@ class RoController extends Controller
         $pembiayaan = $this->getPembiayaanData($klasifikasiPembiayaan, true, true);
         
         $user = auth()->user();
+        $isPerencanaanOrSuperuser = $user->hasAnyRole(['Superuser', 'Perencanaan', 'Dinas', 'Dinas Kesehatan']) || $user->isDinasKesehatan();
+        $isAllBlud = $isPerencanaanOrSuperuser && (!request()->has('puskesmas') || request('puskesmas') == '');
+        $puskesmasList = $isPerencanaanOrSuperuser ? UnitBlud::orderBy('nama')->get() : collect();
+        [$agregatRingkasan, $totalAgregatRingkasan] = $this->buildRingkasanAgregat($pendapatan, $belanja, $pembiayaan, $puskesmasList, $isAllBlud);
+
         $uptName = $user->upt;
-        if ($user->hasRole('Superuser') && request()->has('puskesmas') && request('puskesmas') != '') {
+        if ($isPerencanaanOrSuperuser && request()->has('puskesmas') && request('puskesmas') != '') {
             $uptName = request('puskesmas');
+        } elseif ($isAllBlud) {
+            $uptName = 'Seluruh BLUD Kota Sukabumi';
         }
         $penandatangan = \App\Models\UnitBlud::query()->whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $uptName))])->first();
         
         $tahun = TahunRba::selected();
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.rba-ringkasan-perubahan', compact('pendapatan', 'belanja', 'pembiayaan', 'user', 'uptName', 'penandatangan', 'tahun'))->setPaper('a4', 'portrait');
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.rba-ringkasan-perubahan', compact(
+            'pendapatan', 'belanja', 'pembiayaan', 'user', 'uptName', 'penandatangan', 'tahun',
+            'isAllBlud', 'agregatRingkasan', 'totalAgregatRingkasan'
+        ))->setPaper('a4', $isAllBlud ? 'landscape' : 'portrait');
         return $pdf->stream('Ringkasan_RBA_Perubahan_'.$uptName.'_'.$tahun.'.pdf');
     }
 }
