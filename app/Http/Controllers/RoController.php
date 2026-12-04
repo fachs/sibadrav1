@@ -286,8 +286,8 @@ class RoController extends Controller
         $groupedByKlasifikasi = [];
         $classifiedKeys = [];
         foreach ($klasifikasi as $key => $klas) {
-            $groupedByKlasifikasi[$key] = $grouped->filter(function ($items, $kode_rek) use ($klas, &$classifiedKeys) {
-                if (str_starts_with((string)$kode_rek, $klas['prefix'])) {
+            $groupedByKlasifikasi[$key] = $grouped->filter(function ($items, $kode_rek) use ($key, $klas, &$classifiedKeys) {
+                if (\App\Support\ReferensiPendapatan::matchesClassification((string) $kode_rek, (string) $key, $klas['prefix'] ?? null)) {
                     $classifiedKeys[] = $kode_rek;
                     return true;
                 }
@@ -325,15 +325,15 @@ class RoController extends Controller
             });
 
             $buildAgregatRow = function (string $nama, $items) use ($isPerubahan, &$totalAgregat) {
-                $sumByPrefix = fn (string $prefix) => (float) $items
-                    ->filter(fn ($it) => str_starts_with((string) $it->kode_rek, $prefix))
+                $sumByCategory = fn (string $category) => (float) $items
+                    ->filter(fn ($it) => \App\Support\ReferensiPendapatan::classifyCode((string) $it->kode_rek) === $category)
                     ->sum(fn ($it) => (float) ($isPerubahan ? ($it->jumlah_perubahan ?? $it->jumlah) : $it->jumlah));
 
-                $jl = $sumByPrefix('4.1');
-                $hibah = $sumByPrefix('4.2');
-                $kerjasama = $sumByPrefix('4.3');
-                $apbd = $sumByPrefix('4.4');
-                $lain = $sumByPrefix('4.5');
+                $jl = $sumByCategory('jasa_layanan');
+                $hibah = $sumByCategory('hibah');
+                $kerjasama = $sumByCategory('hasil_kerjasama');
+                $apbd = $sumByCategory('apbd');
+                $lain = $sumByCategory('lain_lain');
                 $tot = (float) $items->sum(fn ($it) => (float) ($isPerubahan ? ($it->jumlah_perubahan ?? $it->jumlah) : $it->jumlah));
 
                 $totalAgregat['jasa_layanan'] += $jl;
@@ -412,8 +412,8 @@ class RoController extends Controller
         $groupedByKlasifikasi = [];
         $classifiedKeys = [];
         foreach ($klasifikasi as $key => $klas) {
-            $groupedByKlasifikasi[$key] = $grouped->filter(function ($items, $kode_rek) use ($klas, &$classifiedKeys) {
-                if (str_starts_with((string)$kode_rek, $klas['prefix'])) {
+            $groupedByKlasifikasi[$key] = $grouped->filter(function ($items, $kode_rek) use ($key, $klas, &$classifiedKeys) {
+                if (\App\Support\ReferensiPendapatan::matchesClassification((string) $kode_rek, (string) $key, $klas['prefix'] ?? null)) {
                     $classifiedKeys[] = $kode_rek;
                     return true;
                 }
@@ -1002,10 +1002,10 @@ class RoController extends Controller
     public function pendapatan()
     {
         $klasifikasi = [
-            'jasa_layanan'                      => ['prefix' => '4.1', 'label' => '4.1 - JASA LAYANAN',                      'color' => 'table-primary'],
-            'hibah'                             => ['prefix' => '4.2', 'label' => '4.2 - HIBAH',                             'color' => 'table-info'],
-            'hasil_kerjasama'                   => ['prefix' => '4.3', 'label' => '4.3 - HASIL KERJASAMA',                   'color' => 'table-success'],
-            'apbd'                              => ['prefix' => '4.4', 'label' => '4.4 - APBD',                              'color' => 'table-success'],
+            'jasa_layanan'                      => ['prefix' => '4.1', 'label' => 'JASA LAYANAN',                      'color' => 'table-primary'],
+            'hibah'                             => ['prefix' => '4.2', 'label' => 'HIBAH',                             'color' => 'table-info'],
+            'hasil_kerjasama'                   => ['prefix' => '4.3', 'label' => 'HASIL KERJASAMA',                   'color' => 'table-success'],
+            'apbd'                              => ['prefix' => '4.4', 'label' => 'APBD',                              'color' => 'table-success'],
             'lain_lain_pendapatan_blud_yang_sah'=> ['prefix' => '4.5', 'label' => 'LAIN-LAIN PENDAPATAN BLUD YANG SAH',      'color' => 'table-success'],
         ];
         
@@ -1015,10 +1015,10 @@ class RoController extends Controller
     public function pendapatanPerubahan()
     {
         $klasifikasi = [
-            'jasa_layanan'                      => ['prefix' => '4.1', 'label' => '4.1 - JASA LAYANAN',                      'color' => 'table-primary'],
-            'hibah'                             => ['prefix' => '4.2', 'label' => '4.2 - HIBAH',                             'color' => 'table-info'],
-            'hasil_kerjasama'                   => ['prefix' => '4.3', 'label' => '4.3 - HASIL KERJASAMA',                   'color' => 'table-success'],
-            'apbd'                              => ['prefix' => '4.4', 'label' => '4.4 - APBD',                              'color' => 'table-success'],
+            'jasa_layanan'                      => ['prefix' => '4.1', 'label' => 'JASA LAYANAN',                      'color' => 'table-primary'],
+            'hibah'                             => ['prefix' => '4.2', 'label' => 'HIBAH',                             'color' => 'table-info'],
+            'hasil_kerjasama'                   => ['prefix' => '4.3', 'label' => 'HASIL KERJASAMA',                   'color' => 'table-success'],
+            'apbd'                              => ['prefix' => '4.4', 'label' => 'APBD',                              'color' => 'table-success'],
             'lain_lain_pendapatan_blud_yang_sah'=> ['prefix' => '4.5', 'label' => 'LAIN-LAIN PENDAPATAN BLUD YANG SAH',      'color' => 'table-success'],
         ];
         

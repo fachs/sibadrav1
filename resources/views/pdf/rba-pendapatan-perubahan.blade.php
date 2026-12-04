@@ -62,11 +62,11 @@
         <tr style="background-color: #f2f2f2;">
             <th style="width: 4%; text-align: center;">No</th>
             <th style="text-align: left; width: 22%;">Nama Puskesmas / Unit BLUD</th>
-            <th style="width: 12%; text-align: right;">4.1 - JASA LAYANAN (Rp)</th>
-            <th style="width: 11%; text-align: right;">4.2 - HIBAH (Rp)</th>
-            <th style="width: 12%; text-align: right;">4.3 - HASIL KERJASAMA (Rp)</th>
-            <th style="width: 12%; text-align: right;">4.4 - APBD (Rp)</th>
-            <th style="width: 13%; text-align: right;">4.5 - LAIN-LAIN PENDAPATAN BLUD YANG SAH (Rp)</th>
+            <th style="width: 12%; text-align: right;">JASA LAYANAN (Rp)</th>
+            <th style="width: 11%; text-align: right;">HIBAH (Rp)</th>
+            <th style="width: 12%; text-align: right;">HASIL KERJASAMA (Rp)</th>
+            <th style="width: 12%; text-align: right;">APBD (Rp)</th>
+            <th style="width: 13%; text-align: right;">LAIN-LAIN PENDAPATAN BLUD YANG SAH (Rp)</th>
             <th style="width: 14%; text-align: right;">TOTAL PENDAPATAN (Rp)</th>
         </tr>
     </thead>

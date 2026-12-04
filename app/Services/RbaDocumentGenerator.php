@@ -978,15 +978,15 @@ class RbaDocumentGenerator
         $rows[] = $this->pendapatanSummaryRow(['4', '', '', '', 'PENDAPATAN BLUD', $this->formatPendapatanNumber($total)]);
 
         $classifications = [
-            ['prefix' => '4.1', 'label' => 'JASA LAYANAN'],
-            ['prefix' => '4.2', 'label' => 'HIBAH'],
-            ['prefix' => '4.3', 'label' => 'HASIL KERJASAMA'],
-            ['prefix' => '4.4', 'label' => 'APBD'],
-            ['prefix' => '4.5', 'label' => 'LAIN-LAIN PENDAPATAN BLUD YANG SAH'],
+            ['key' => 'jasa_layanan', 'prefix' => '4.1', 'label' => 'JASA LAYANAN'],
+            ['key' => 'hibah', 'prefix' => '4.2', 'label' => 'HIBAH'],
+            ['key' => 'hasil_kerjasama', 'prefix' => '4.3', 'label' => 'HASIL KERJASAMA'],
+            ['key' => 'apbd', 'prefix' => '4.4', 'label' => 'APBD'],
+            ['key' => 'lain_lain', 'prefix' => '4.5', 'label' => 'LAIN-LAIN PENDAPATAN BLUD YANG SAH'],
         ];
         $classified = [];
         foreach ($classifications as $classification) {
-            $items = array_values(array_filter($pendapatan, fn ($row) => str_starts_with($row['kode'], $classification['prefix'])));
+            $items = array_values(array_filter($pendapatan, fn ($row) => \App\Support\ReferensiPendapatan::matchesClassification((string) $row['kode'], $classification['key'], $classification['prefix'])));
             if ($items === []) {
                 continue;
             }
