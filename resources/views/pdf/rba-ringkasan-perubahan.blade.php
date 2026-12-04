@@ -158,7 +158,9 @@
                         elseif ($prefix3 == '5.2.04') $label3 = 'Belanja Modal Jalan, Jaringan dan Irigasi BLUD';
                         
                         if (str_starts_with($prefix3, '4.')) {
-                            if ($prefix2 == '4.1') $label3 = 'Jasa Layanan BLUD';
+                            if ($prefix3 == '4.1.02') $label3 = 'Retribusi Daerah';
+                            elseif ($prefix3 == '4.1.04') $label3 = 'Lain-lain PAD yang Sah';
+                            elseif ($prefix2 == '4.1') $label3 = 'Jasa Layanan BLUD';
                             elseif ($prefix2 == '4.2') $label3 = 'Hibah BLUD';
                             elseif ($prefix2 == '4.3') $label3 = 'Hasil Kerjasama BLUD';
                             elseif ($prefix2 == '4.4') $label3 = 'APBD BLUD';

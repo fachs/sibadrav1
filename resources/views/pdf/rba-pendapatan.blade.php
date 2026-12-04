@@ -185,7 +185,32 @@
             </tr>
             @endif
 
-            @foreach ($itemsInKlas->flatten() as $item)
+            @php
+                $itemsAll = $itemsInKlas->flatten();
+                $subGroups = $klas['prefix'] === '4.1'
+                    ? $itemsAll->groupBy(fn ($row) => implode('.', array_slice(explode('.', (string) $row->kode_rek), 0, 3)))
+                    : collect(['' => $itemsAll]);
+            @endphp
+            @foreach ($subGroups as $subPrefix => $subItems)
+                @if ($subPrefix !== '')
+                    @php
+                        $sp = explode('.', $subPrefix);
+                        $subLabel = match ($subPrefix) {
+                            '4.1.02' => 'Retribusi Daerah',
+                            '4.1.04' => 'Lain-lain PAD yang Sah',
+                            default => 'Jasa Layanan BLUD',
+                        };
+                    @endphp
+                    <tr>
+                        <td class="text-center font-bold">{{ $sp[0] ?? '' }}</td>
+                        <td class="text-center font-bold">{{ $sp[1] ?? '' }}</td>
+                        <td class="text-center font-bold">{{ $sp[2] ?? '' }}</td>
+                        <td class="text-center font-bold"></td>
+                        <td class="font-bold">{{ $subLabel }}</td>
+                        <td class="text-right font-bold">{{ number_format($subItems->sum('jumlah'), 0, ',', '.') }}</td>
+                    </tr>
+                @endif
+                @foreach ($subItems as $item)
                 @php
                     $parts = explode('.', $item->kode_rek);
                     $c1 = $parts[0] ?? '';
@@ -201,6 +226,7 @@
                     <td>{{ $item->uraian }}</td>
                     <td class="text-right">{{ number_format($item->jumlah, 0, ',', '.') }}</td>
                 </tr>
+                @endforeach
             @endforeach
         @endforeach
 

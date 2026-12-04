@@ -217,7 +217,36 @@
             </tr>
             @endif
 
-            @foreach ($itemsInKlas->flatten() as $sub)
+            @php
+                $itemsAll = $itemsInKlas->flatten();
+                $subGroups = $klas['prefix'] === '4.1'
+                    ? $itemsAll->groupBy(fn ($row) => implode('.', array_slice(explode('.', (string) $row->kode_rek), 0, 3)))
+                    : collect(['' => $itemsAll]);
+            @endphp
+            @foreach ($subGroups as $subPrefix => $subItems)
+                @if ($subPrefix !== '')
+                    @php
+                        $sp = explode('.', $subPrefix);
+                        $subLabel = match ($subPrefix) {
+                            '4.1.02' => 'Retribusi Daerah',
+                            '4.1.04' => 'Lain-lain PAD yang Sah',
+                            default => 'Jasa Layanan BLUD',
+                        };
+                        $subAwal = $subItems->sum('jumlah');
+                        $subAkhir = $subItems->sum(fn ($item) => $item->jumlah_perubahan ?? $item->jumlah);
+                    @endphp
+                    <tr>
+                        <td class="text-center font-bold" style="width: 3.75%;">{{ $sp[0] ?? '' }}</td>
+                        <td class="text-center font-bold" style="width: 3.75%;">{{ $sp[1] ?? '' }}</td>
+                        <td class="text-center font-bold" style="width: 3.75%;">{{ $sp[2] ?? '' }}</td>
+                        <td class="text-center font-bold" style="width: 3.75%;"></td>
+                        <td class="font-bold">{{ $subLabel }}</td>
+                        <td class="text-right font-bold">{{ number_format($subAwal, 2, ',', '.') }}</td>
+                        <td class="text-right font-bold">{{ number_format($subAkhir, 2, ',', '.') }}</td>
+                        <td class="text-right font-bold">{!! formatLebihKurang($subAkhir - $subAwal) !!}</td>
+                    </tr>
+                @endif
+                @foreach ($subItems as $sub)
                 @php
                     $kodes = explode('.', $sub->kode_rek);
                     $k1 = $kodes[0] ?? '';
@@ -239,6 +268,7 @@
                     <td class="text-right">{{ number_format($jumlahAkhir, 2, ',', '.') }}</td>
                     <td class="text-right">{!! formatLebihKurang($selisih) !!}</td>
                 </tr>
+                @endforeach
             @endforeach
         @endforeach
 

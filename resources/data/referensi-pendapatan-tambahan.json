@@ -1,32 +1,42 @@
 [
   {
-    "kode_rek": "4.1.04.16.02.0001",
+    "kode_rek": "4.1.04.16.002.00001",
     "uraian": "Pendapatan BLUD dari Jasa Layanan",
     "pelayanan": [{"uraian": "Pendapatan BLUD dari Jasa Layanan", "harga_satuan": null}]
   },
   {
-    "kode_rek": "4.2.01.01.01.0001",
-    "uraian": "Pendapatan Hibah",
-    "pelayanan": [{"uraian": "Pendapatan Hibah", "harga_satuan": null}]
+    "kode_rek": "4.1.04.16.003.00001",
+    "uraian": "Pendapatan BLUD dari Hibah Terikat",
+    "pelayanan": [{"uraian": "Pendapatan BLUD dari Hibah Terikat", "harga_satuan": null}]
   },
   {
-    "kode_rek": "4.3.01.01.01.0001",
-    "uraian": "Hasil Kerja Sama",
-    "pelayanan": [{"uraian": "Hasil Kerja Sama", "harga_satuan": null}]
+    "kode_rek": "4.1.04.16.003.00002",
+    "uraian": "Pendapatan BLUD dari Hibah Tidak Terikat",
+    "pelayanan": [{"uraian": "Pendapatan BLUD dari Hibah Tidak Terikat", "harga_satuan": null}]
   },
   {
-    "kode_rek": "4.4.01.01.01.0001",
+    "kode_rek": "4.1.04.16.004.00001",
+    "uraian": "Pendapatan BLUD dari Hasil Kerja Sama dengan Pihak Lain",
+    "pelayanan": [{"uraian": "Pendapatan BLUD dari Hasil Kerja Sama dengan Pihak Lain", "harga_satuan": null}]
+  },
+  {
+    "kode_rek": "4.1.04.16.005.00001",
     "uraian": "Pendapatan BLUD dari APBD",
     "pelayanan": [{"uraian": "Pendapatan BLUD dari APBD", "harga_satuan": null}]
   },
   {
-    "kode_rek": "4.5.01.01.01.0001",
-    "uraian": "Jasa Giro/Bunga",
-    "pelayanan": [{"uraian": "Jasa Giro/Bunga", "harga_satuan": null}]
+    "kode_rek": "4.1.04.16.006.00001",
+    "uraian": "Pendapatan BLUD dari Jasa Giro",
+    "pelayanan": [{"uraian": "Pendapatan BLUD dari Jasa Giro", "harga_satuan": null}]
   },
   {
-    "kode_rek": "4.5.05.01.01.0001",
-    "uraian": "Investasi",
-    "pelayanan": [{"uraian": "Investasi", "harga_satuan": null}]
+    "kode_rek": "4.1.04.16.006.00002",
+    "uraian": "Pendapatan BLUD dari Pendapatan Bunga",
+    "pelayanan": [{"uraian": "Pendapatan BLUD dari Pendapatan Bunga", "harga_satuan": null}]
+  },
+  {
+    "kode_rek": "4.1.04.16.006.00005",
+    "uraian": "Pendapatan BLUD dari Investasi",
+    "pelayanan": [{"uraian": "Pendapatan BLUD dari Investasi", "harga_satuan": null}]
   }
 ]

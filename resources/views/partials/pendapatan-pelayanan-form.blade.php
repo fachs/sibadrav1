@@ -40,14 +40,9 @@
                 <label for="kode-rek" class="form-label">Kode Rekening</label>
                 <select id="kode-rek" name="{{ $isPerubahan ? '' : 'kode_rek' }}" class="form-select" required @disabled($isPerubahan)>
                     <option value="">Pilih Kode Rekening</option>
-                    @foreach(\App\Support\ReferensiPendapatan::KLASIFIKASI as $prefix => $label)
-                        @php $rekeningKelompok = array_filter($referensiRekening, fn ($rekening) => str_starts_with($rekening['kode_rek'], $prefix.'.')); @endphp
-                        @if($rekeningKelompok)
-                            <optgroup label="{{ $label }}">
-                                @foreach($rekeningKelompok as $rekening)
-                                    <option value="{{ $rekening['kode_rek'] }}" @selected($kodeTerpilih === $rekening['kode_rek'])>{{ $rekening['kode_rek'] }} — {{ $rekening['uraian'] }}</option>
-                                @endforeach
-                            </optgroup>
+                    @foreach($referensiRekening as $rekening)
+                        @if(str_starts_with($rekening['kode_rek'], '4.1.'))
+                            <option value="{{ $rekening['kode_rek'] }}" @selected($kodeTerpilih === $rekening['kode_rek'])>{{ $rekening['kode_rek'] }} — {{ $rekening['uraian'] }}</option>
                         @endif
                     @endforeach
                 </select>

@@ -891,6 +891,8 @@ class RbaDocumentGenerator
             '5.2.02' => 'Belanja Modal Peralatan dan Mesin BLUD',
             '5.2.03' => 'Belanja Modal Gedung dan Bangunan BLUD',
             '5.2.04' => 'Belanja Modal Jalan, Jaringan dan Irigasi BLUD',
+            '4.1.02' => 'Retribusi Daerah',
+            '4.1.04' => 'Lain-lain PAD yang Sah',
             '4.1' => 'Jasa Layanan BLUD',
             '4.2' => 'Hibah BLUD',
             '4.3' => 'Hasil Kerjasama BLUD',
@@ -899,6 +901,9 @@ class RbaDocumentGenerator
             '6.1' => 'Penerimaan Pembiayaan BLUD',
             '6.2' => 'Pengeluaran Pembiayaan BLUD',
         ];
+        if (isset($labels[$childCode])) {
+            return $labels[$childCode];
+        }
         if (str_starts_with($childCode, '4.')) {
             return $labels[$groupCode] ?? 'Akumulasi '.$childCode;
         }
@@ -993,8 +998,32 @@ class RbaDocumentGenerator
                 $parts[0] ?? '', $parts[1] ?? '', '', '',
                 $classification['label'], $this->formatPendapatanNumber($subtotal),
             ]);
-            foreach ($items as $item) {
-                $rows[] = $this->pendapatanAccountRow($item);
+            if ($classification['prefix'] === '4.1') {
+                $subGroups = [];
+                foreach ($items as $item) {
+                    $subPrefix = implode('.', array_slice(explode('.', (string) $item['kode']), 0, 3));
+                    $subGroups[$subPrefix][] = $item;
+                }
+                foreach ($subGroups as $subPrefix => $subItems) {
+                    $subParts = explode('.', $subPrefix);
+                    $subLabel = match ($subPrefix) {
+                        '4.1.02' => 'Retribusi Daerah',
+                        '4.1.04' => 'Lain-lain PAD yang Sah',
+                        default => 'Jasa Layanan BLUD',
+                    };
+                    $subTotal = array_sum(array_column($subItems, 'jumlah'));
+                    $rows[] = $this->pendapatanSummaryRow([
+                        $subParts[0] ?? '', $subParts[1] ?? '', $subParts[2] ?? '', '',
+                        $subLabel, $this->formatPendapatanNumber($subTotal),
+                    ]);
+                    foreach ($subItems as $item) {
+                        $rows[] = $this->pendapatanAccountRow($item);
+                    }
+                }
+            } else {
+                foreach ($items as $item) {
+                    $rows[] = $this->pendapatanAccountRow($item);
+                }
             }
         }
 

@@ -275,7 +275,33 @@
                                 <td></td><td class="text-end rba-amount">{{ number_format($subtotalAkhir, 2, ',', '.') }}</td>
                                 <td class="text-end rba-amount">{{ number_format($subtotalAkhir - $subtotalAwal, 2, ',', '.') }}</td><td colspan="2"></td>
                             </tr>
-                            @foreach($items as $item)
+                            @php
+                                $subGroups = $klas['prefix'] === '4.1'
+                                    ? $items->groupBy(fn ($row) => implode('.', array_slice(explode('.', (string) $row->kode_rek), 0, 3)))
+                                    : collect(['' => $items]);
+                            @endphp
+                            @foreach($subGroups as $subPrefix => $subItems)
+                                @if($subPrefix !== '')
+                                    @php
+                                        $subAwal = $subItems->sum('jumlah');
+                                        $subAkhir = $subItems->sum(fn ($row) => $row->jumlah_perubahan ?? $row->jumlah);
+                                        $subLabel = match ($subPrefix) {
+                                            '4.1.02' => 'Retribusi Daerah',
+                                            '4.1.04' => 'Lain-lain PAD yang Sah',
+                                            default => 'Jasa Layanan BLUD',
+                                        };
+                                    @endphp
+                                    <tr class="table-light fw-semibold">
+                                        <td><span class="rba-account-code">{{ $subPrefix }}</span></td>
+                                        <td>{{ $subLabel }}</td>
+                                        <td class="text-end rba-amount">{{ number_format($subAwal, 2, ',', '.') }}</td>
+                                        <td>{{ $subLabel }}</td>
+                                        <td class="text-end rba-amount">{{ number_format($subAkhir, 2, ',', '.') }}</td>
+                                        <td class="text-end rba-amount">{{ number_format($subAkhir - $subAwal, 2, ',', '.') }}</td>
+                                        <td colspan="2"></td>
+                                    </tr>
+                                @endif
+                                @foreach($subItems as $item)
                                 @php
                                     $sesudah = $item->jumlah_perubahan ?? $item->jumlah;
                                     $selisih = $sesudah - $item->jumlah;
@@ -334,6 +360,7 @@
                                         </div>
                                     </td>
                                 </tr>
+                                @endforeach
                             @endforeach
                         @endif
                     @endforeach

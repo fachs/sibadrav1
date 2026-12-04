@@ -7,7 +7,7 @@
   },
   "rekening": [
     {
-      "kode_rek": "4.1.02.01.01.0001",
+      "kode_rek": "4.1.02.01.001.00001",
       "uraian": "Pendapatan Pelayanan Rawat Jalan",
       "baris_sumber": 2,
       "pelayanan": [
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "kode_rek": "4.1.02.01.06.0001",
+      "kode_rek": "4.1.02.01.006.00001",
       "uraian": "Pendapatan Pelayanan Kunjungan Rumah",
       "baris_sumber": 10,
       "pelayanan": [
@@ -84,7 +84,7 @@
       ]
     },
     {
-      "kode_rek": "4.1.02.01.04.0001",
+      "kode_rek": "4.1.02.01.004.00001",
       "uraian": "Pendapatan Pelayanan Tindakan Medik dan Terapi",
       "baris_sumber": 13,
       "pelayanan": [
@@ -596,7 +596,7 @@
       ]
     },
     {
-      "kode_rek": "4.1.02.02.01.0001",
+      "kode_rek": "4.1.02.02.001.00001",
       "uraian": "Pendapatan Pelayanan Penunjang Diagnosis",
       "baris_sumber": 87,
       "pelayanan": [

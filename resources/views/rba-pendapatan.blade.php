@@ -237,7 +237,21 @@
                             @php $items = $groupedByKlasifikasi[$key]->flatten(); @endphp
                             @if($items->isNotEmpty())
                                 <tr class="pendapatan-group pendapatan-group--{{ $key }}"><th scope="row" colspan="2"><div class="d-flex align-items-center gap-2"><i class="ri-folder-2-line" aria-hidden="true"></i><span>{{ $klas['label'] }}</span><span class="pendapatan-group-count">{{ $items->count() }} rincian</span></div></th><td class="text-end pendapatan-amount">{{ number_format($items->sum('jumlah'), 2, ',', '.') }}</td><td></td></tr>
-                                @foreach($items as $item)
+                                @php
+                                    $subGroups = $klas['prefix'] === '4.1'
+                                        ? $items->groupBy(fn ($row) => implode('.', array_slice(explode('.', (string) $row->kode_rek), 0, 3)))
+                                        : collect(['' => $items]);
+                                @endphp
+                                @foreach($subGroups as $subPrefix => $subItems)
+                                    @if($subPrefix !== '')
+                                        <tr class="table-light fw-semibold">
+                                            <td><span class="pendapatan-account-code">{{ $subPrefix }}</span></td>
+                                            <td>{{ $subPrefix === '4.1.02' ? 'Retribusi Daerah' : ($subPrefix === '4.1.04' ? 'Lain-lain PAD yang Sah' : 'Jasa Layanan BLUD') }}</td>
+                                            <td class="text-end pendapatan-amount">{{ number_format($subItems->sum('jumlah'), 2, ',', '.') }}</td>
+                                            <td></td>
+                                        </tr>
+                                    @endif
+                                    @foreach($subItems as $item)
                                     <tr class="pendapatan-item">
                                         <td><span class="pendapatan-account-code">{{ $item->kode_rek }}</span>@if($isPerencanaanOrSuperuser)<div class="small text-body-secondary mt-2">{{ $item->nama_blud }}</div>@endif</td>
                                         <td>
@@ -260,6 +274,7 @@
                                             </div>
                                         </td>
                                     </tr>
+                                    @endforeach
                                 @endforeach
                             @endif
                         @endforeach
