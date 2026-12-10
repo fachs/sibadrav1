@@ -120,30 +120,15 @@
         const account = catalog.find(account => account.kode_rek === codeSelect.value);
         descriptionSelect.replaceChildren(option(account?.uraian || '', account?.uraian || 'Otomatis sesuai kode rekening'));
     }
-    function syncUraianMode(row, options = {}) {
-        const toggle = row.querySelector('.manual-uraian-toggle');
+    function syncUraianRequired(row) {
         const select = row.querySelector('.pelayanan-select');
         const manualInput = row.querySelector('.pelayanan-manual-input');
-        if (!toggle || !select || !manualInput) return;
-
-        const isManual = toggle.checked;
-        const account = catalog.find(account => account.kode_rek === codeSelect?.value);
-
-        select.hidden = isManual;
-        select.disabled = isManual || !account;
-        select.required = !isManual;
-
-        manualInput.hidden = !isManual;
-        manualInput.disabled = !isManual;
-        manualInput.required = isManual;
-
-        if (options.focusManual && isManual) {
-            manualInput.focus();
-        }
+        if (!select || !manualInput) return;
+        select.required = manualInput.value.trim() === '';
     }
     function updateServicePrice(row) {
         if (!codeSelect || !catalog.length) return;
-        if (row.querySelector('.manual-uraian-toggle')?.checked) return;
+        if (row.querySelector('.pelayanan-manual-input')?.value.trim()) return;
         const service = referenceService(catalog, codeSelect.value, row.querySelector('.pelayanan-select').value);
         const price = service?.harga_satuan ?? '';
         row.querySelector('.harga-value').value = String(price);
@@ -155,24 +140,23 @@
         const savedPrice = row.querySelector('.harga-value').value;
         const account = catalog.find(account => account.kode_rek === codeSelect.value);
         const select = row.querySelector('.pelayanan-select');
-        const toggle = row.querySelector('.manual-uraian-toggle');
         const manualInput = row.querySelector('.pelayanan-manual-input');
 
         select.replaceChildren(
             option('', account ? 'Pilih Jenis Pelayanan' : 'Pilih kode rekening terlebih dahulu'),
             ...(account?.pelayanan || []).map(service => option(service.uraian, service.uraian))
         );
+        select.disabled = !account;
 
         const isKnownService = Boolean(selected && referenceService(catalog, codeSelect.value, selected));
-        if (selected && !isKnownService && toggle && manualInput) {
-            toggle.checked = true;
+        if (selected && !isKnownService && manualInput) {
             manualInput.value = selected;
         }
 
         select.value = isKnownService ? selected : '';
-        syncUraianMode(row);
+        syncUraianRequired(row);
 
-        if (toggle?.checked) {
+        if (manualInput?.value.trim()) {
             if (savedPrice !== '') {
                 row.querySelector('.harga-view').value = toInputMoney(savedPrice);
                 syncPrice(row);
@@ -302,9 +286,9 @@
         return valid && historyValid;
     }
     function initialize(row) {
-        const isManual = row.querySelector('.manual-uraian-toggle')?.checked;
-        const initialUraian = isManual
-            ? (row.querySelector('.pelayanan-manual-input')?.value || '')
+        const manualVal = row.querySelector('.pelayanan-manual-input')?.value.trim() || '';
+        const initialUraian = manualVal !== ''
+            ? manualVal
             : (row.querySelector('.pelayanan-select')?.value || '');
         populateServices(row, initialUraian, true);
         row.querySelector('.harga-view').value = toInputMoney(row.querySelector('.harga-value').value);
@@ -320,29 +304,20 @@
     codeSelect?.addEventListener('change', function () {
         updateDescription();
         rows().forEach(row => {
-            const isManual = row.querySelector('.manual-uraian-toggle')?.checked;
-            const manualVal = row.querySelector('.pelayanan-manual-input')?.value || '';
-            populateServices(row, isManual ? manualVal : '', isManual);
+            const manualVal = row.querySelector('.pelayanan-manual-input')?.value.trim() || '';
+            populateServices(row, manualVal, manualVal !== '');
         });
         refresh();
     });
     list.addEventListener('input', function (event) {
         const row = event.target.closest('.pelayanan-row');
         if (!row) return;
+        if (event.target.classList.contains('pelayanan-manual-input')) syncUraianRequired(row);
         if (event.target.classList.contains('harga-view')) syncPrice(row);
         if (event.target.classList.contains('cagr-view')) syncHistory(row);
         refresh();
     });
     list.addEventListener('change', function (event) {
-        if (event.target.classList.contains('manual-uraian-toggle')) {
-            const row = event.target.closest('.pelayanan-row');
-            syncUraianMode(row, { focusManual: event.target.checked });
-            if (!event.target.checked) {
-                updateServicePrice(row);
-            }
-            refresh();
-            return;
-        }
         if (event.target.classList.contains('pelayanan-select')) {
             updateServicePrice(event.target.closest('.pelayanan-row'));
             refresh();
@@ -436,10 +411,10 @@
             row.querySelectorAll('input[name], select[name]').forEach(input => {
                 const key = input.name.match(/\[([^\]]+)\]$/)?.[1];
                 if (input.classList.contains('cagr-toggle')) input.checked = Boolean(service.gunakan_cagr);
-                else if (input.classList.contains('manual-uraian-toggle') || input.classList.contains('pelayanan-manual-input')) { /* handled by populateServices */ }
+                else if (input.classList.contains('pelayanan-manual-input')) input.value = '';
                 else if (input.classList.contains('pelayanan-select')) populateServices(row, service.uraian || '');
                 else if (input.classList.contains('unit-pelayanan-select')) { /* handled */ }
-                else if (key !== 'gunakan_cagr' && key !== 'manual_uraian' && Object.hasOwn(service, key)) {
+                else if (key !== 'gunakan_cagr' && key !== 'uraian_manual' && Object.hasOwn(service, key)) {
                     input.value = input.classList.contains('volume') ? trimTrailingZeros(service[key] ?? 1) : (service[key] ?? '');
                 }
             });

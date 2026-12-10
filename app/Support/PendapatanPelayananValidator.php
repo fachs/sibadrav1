@@ -32,8 +32,8 @@ class PendapatanPelayananValidator
                     ->ignore($pendapatan?->id)],
             'jenis_pelayanan' => ['required', 'array', 'min:1', 'max:100'],
             'jenis_pelayanan.*.unit_pelayanan' => ['required', 'string', Rule::in(JenisPelayananPendapatan::unitsFor($blud))],
-            'jenis_pelayanan.*.manual_uraian' => ['sometimes', 'boolean'],
-            'jenis_pelayanan.*.uraian' => ['required', 'string', 'max:255'],
+            'jenis_pelayanan.*.uraian_manual' => ['nullable', 'string', 'max:255'],
+            'jenis_pelayanan.*.uraian' => ['required_without:jenis_pelayanan.*.uraian_manual', 'nullable', 'string', 'max:255'],
             'jenis_pelayanan.*.harga_satuan' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999999.99'],
             'jenis_pelayanan.*.gunakan_cagr' => ['sometimes', 'boolean'],
             'jenis_pelayanan.*.realisasi_tahun_3' => ['exclude_unless:jenis_pelayanan.*.gunakan_cagr,1', 'required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999999.99'],
@@ -60,14 +60,16 @@ class PendapatanPelayananValidator
         $total = BigDecimal::of(0);
         foreach ($data['jenis_pelayanan'] as $index => &$pelayanan) {
             $pelayanan['gunakan_cagr'] = $request->boolean('jenis_pelayanan.'.$index.'.gunakan_cagr');
-            // Array induk Laravel dapat memuat key tambahan; hanya simpan kolom yang tervalidasi.
+            $manualUraian = trim((string) ($pelayanan['uraian_manual'] ?? ''));
             $pelayanan = array_intersect_key($pelayanan, array_flip([
                 'unit_pelayanan', 'uraian', 'gunakan_cagr', 'harga_satuan',
                 'volume_1', 'volume_2', 'volume_3', 'volume_4', 'satuan_1', 'satuan_2', 'satuan_3', 'satuan_4',
                 'realisasi_tahun_3', 'realisasi_tahun_2', 'realisasi_jan_jun',
             ]));
-            $isManualUraian = $request->boolean('jenis_pelayanan.'.$index.'.manual_uraian');
-            if (!$isManualUraian) {
+            if ($manualUraian !== '') {
+                $pelayanan['uraian'] = $manualUraian;
+            } else {
+                $pelayanan['uraian'] = trim((string) ($pelayanan['uraian'] ?? ''));
                 $referensi = $this->referensi->pelayanan($data['kode_rek'], $pelayanan['uraian']);
                 if (!$referensi) {
                     throw ValidationException::withMessages([

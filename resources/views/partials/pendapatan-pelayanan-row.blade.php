@@ -27,27 +27,24 @@
                     @endif
                 </select>
             </div>
-            <div class="col-md-8">
-                @php
-                    $daftarPilihan = collect($rekeningTerpilih['pelayanan'] ?? [])->pluck('uraian')->all();
-                    $rowUraian = $row['uraian'] ?? '';
-                    $isManualUraian = (bool) ($row['manual_uraian'] ?? ($rowUraian !== '' && !in_array($rowUraian, $daftarPilihan, true)));
-                @endphp
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <label for="uraian-{{ $index }}" class="form-label mb-0">Uraian Jenis Pelayanan</label>
-                    <div class="form-check form-switch mb-0">
-                        <input type="hidden" name="jenis_pelayanan[{{ $index }}][manual_uraian]" value="0">
-                        <input id="manual-uraian-{{ $index }}" name="jenis_pelayanan[{{ $index }}][manual_uraian]" type="checkbox" class="form-check-input manual-uraian-toggle" value="1" @checked($isManualUraian)>
-                        <label for="manual-uraian-{{ $index }}" class="form-check-label small">Input Manual</label>
-                    </div>
-                </div>
-                <select id="uraian-{{ $index }}" name="jenis_pelayanan[{{ $index }}][uraian]" class="form-select pelayanan-select" @required(!$isManualUraian) @disabled(!$rekeningTerpilih || $isManualUraian) @if($isManualUraian) hidden @endif>
+            @php
+                $daftarPilihan = collect($rekeningTerpilih['pelayanan'] ?? [])->pluck('uraian')->all();
+                $rowUraian = $row['uraian'] ?? '';
+                $manualValue = old('jenis_pelayanan.'.$index.'.uraian_manual', ($rowUraian !== '' && !in_array($rowUraian, $daftarPilihan, true)) ? $rowUraian : '');
+                $isManualUraian = trim((string) $manualValue) !== '';
+            @endphp
+            <div class="col-md-4">
+                <label for="uraian-{{ $index }}" class="form-label">Uraian Jenis Pelayanan</label>
+                <select id="uraian-{{ $index }}" name="jenis_pelayanan[{{ $index }}][uraian]" class="form-select pelayanan-select" @required(!$isManualUraian) @disabled(!$rekeningTerpilih)>
                     <option value="">{{ $rekeningTerpilih ? 'Pilih Jenis Pelayanan' : 'Pilih kode rekening terlebih dahulu' }}</option>
                     @foreach($rekeningTerpilih['pelayanan'] ?? [] as $pilihan)
                         <option value="{{ $pilihan['uraian'] }}" @selected(!$isManualUraian && $rowUraian === $pilihan['uraian'])>{{ $pilihan['uraian'] }}</option>
                     @endforeach
                 </select>
-                <input id="uraian-manual-{{ $index }}" name="jenis_pelayanan[{{ $index }}][uraian]" type="text" maxlength="255" class="form-control pelayanan-manual-input" placeholder="Masukkan uraian jenis pelayanan secara manual" value="{{ $isManualUraian ? $rowUraian : '' }}" @required($isManualUraian) @disabled(!$isManualUraian) @if(!$isManualUraian) hidden @endif>
+            </div>
+            <div class="col-md-4">
+                <label for="uraian-manual-{{ $index }}" class="form-label">Uraian Manual (opsional)</label>
+                <input id="uraian-manual-{{ $index }}" name="jenis_pelayanan[{{ $index }}][uraian_manual]" type="text" maxlength="255" class="form-control pelayanan-manual-input" placeholder="Isi jika input manual" value="{{ $manualValue }}">
             </div>
             @for($i = 1; $i <= 4; $i++)
                 <div class="col-sm-6 col-lg-3 manual-field">
