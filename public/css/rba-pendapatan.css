@@ -79,7 +79,7 @@
     margin-bottom: 0;
 }
 
-.rba-pendapatan .pendapatan-col-code { width: 185px; }
+.rba-pendapatan .pendapatan-col-code { width: 245px; }
 .rba-pendapatan .pendapatan-col-amount { width: 210px; }
 .rba-pendapatan .pendapatan-col-actions { width: 112px; }
 
@@ -111,6 +111,7 @@
     font-family: var(--bs-font-monospace);
     font-size: .875rem;
     font-weight: 600;
+    white-space: nowrap;
 }
 
 [data-bs-theme="dark"] .rba-pendapatan .pendapatan-account-code { color: #f8fafc; }

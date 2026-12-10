@@ -74,7 +74,7 @@
     margin-bottom: 0;
 }
 
-.rba-budget .rba-col-code { width: 215px; }
+.rba-budget .rba-col-code { width: 245px; }
 .rba-budget .rba-col-amount { width: 210px; }
 .rba-budget .rba-col-actions { width: 112px; }
 .rba-budget .rba-table--belanja { min-width: 760px; }
@@ -152,6 +152,7 @@
     font-family: var(--bs-font-monospace);
     font-size: .875rem;
     font-weight: 600;
+    white-space: nowrap;
 }
 
 [data-bs-theme="dark"] .rba-budget .rba-account-code { color: #f8fafc; }
