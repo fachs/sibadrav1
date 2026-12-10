@@ -163,7 +163,7 @@
             return;
         }
 
-        if (preservePrice && select.value && savedPrice !== '') {
+        if (preservePrice && savedPrice !== '') {
             row.querySelector('.harga-view').value = toInputMoney(savedPrice);
             syncPrice(row);
         } else updateServicePrice(row);
