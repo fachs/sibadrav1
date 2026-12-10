@@ -8,7 +8,7 @@
         <tbody>
             @foreach($pelayanans as $pelayanan)
                 <tr>
-                    <td>{{ $pelayanan->unit_pelayanan }}</td><td>{{ $pelayanan->uraian }}@if($pelayanan->gunakan_cagr)<div class="small text-muted">Proyeksi CAGR tersedia</div>@endif</td>
+                    <td>{{ $pelayanan->unit_pelayanan }}</td><td>{{ $pelayanan->uraian ?: '-' }}@if($pelayanan->gunakan_cagr)<div class="small text-muted">Proyeksi CAGR tersedia</div>@endif</td>
                     <td class="text-nowrap">{{ rtrim(rtrim(number_format($pelayanan->volume_1, 4, ',', '.'), '0'), ',') }} {{ $pelayanan->satuan_1 }}</td>
                     <td class="text-end text-nowrap">{{ number_format($pelayanan->harga_satuan, 0, ',', '.') }}</td>
                     <td class="text-end text-nowrap">{{ number_format($pelayanan->jumlah, 0, ',', '.') }}</td>

@@ -122,9 +122,8 @@
     }
     function syncUraianRequired(row) {
         const select = row.querySelector('.pelayanan-select');
-        const manualInput = row.querySelector('.pelayanan-manual-input');
-        if (!select || !manualInput) return;
-        select.required = manualInput.value.trim() === '';
+        if (!select) return;
+        select.required = false;
     }
     function updateServicePrice(row) {
         if (!codeSelect || !catalog.length) return;
@@ -312,14 +311,25 @@
     list.addEventListener('input', function (event) {
         const row = event.target.closest('.pelayanan-row');
         if (!row) return;
-        if (event.target.classList.contains('pelayanan-manual-input')) syncUraianRequired(row);
+        if (event.target.classList.contains('pelayanan-manual-input')) {
+            if (event.target.value.trim() !== '') {
+                const select = row.querySelector('.pelayanan-select');
+                if (select) select.value = '';
+            }
+            syncUraianRequired(row);
+        }
         if (event.target.classList.contains('harga-view')) syncPrice(row);
         if (event.target.classList.contains('cagr-view')) syncHistory(row);
         refresh();
     });
     list.addEventListener('change', function (event) {
         if (event.target.classList.contains('pelayanan-select')) {
-            updateServicePrice(event.target.closest('.pelayanan-row'));
+            const row = event.target.closest('.pelayanan-row');
+            if (event.target.value !== '') {
+                const manualInput = row.querySelector('.pelayanan-manual-input');
+                if (manualInput) manualInput.value = '';
+            }
+            updateServicePrice(row);
             refresh();
             return;
         }

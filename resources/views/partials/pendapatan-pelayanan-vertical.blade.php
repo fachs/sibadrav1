@@ -11,7 +11,7 @@
                     </tr>
                     <tr>
                         <th scope="row">Uraian Jenis Pelayanan</th>
-                        <td>{{ $pelayanan->uraian }}@if($pelayanan->gunakan_cagr)<div class="small text-body-secondary">Proyeksi CAGR tersedia</div>@endif</td>
+                        <td>{{ $pelayanan->uraian ?: '-' }}@if($pelayanan->gunakan_cagr)<div class="small text-body-secondary">Proyeksi CAGR tersedia</div>@endif</td>
                     </tr>
                     <tr>
                         <th scope="row">Volume 1 / Satuan 1</th>

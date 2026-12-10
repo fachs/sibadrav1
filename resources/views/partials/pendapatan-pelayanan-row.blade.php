@@ -34,8 +34,8 @@
                 $isManualUraian = trim((string) $manualValue) !== '';
             @endphp
             <div class="col-md-4">
-                <label for="uraian-{{ $index }}" class="form-label">Uraian Jenis Pelayanan</label>
-                <select id="uraian-{{ $index }}" name="jenis_pelayanan[{{ $index }}][uraian]" class="form-select pelayanan-select" @required(!$isManualUraian) @disabled(!$rekeningTerpilih)>
+                <label for="uraian-{{ $index }}" class="form-label">Uraian Jenis Pelayanan (opsional)</label>
+                <select id="uraian-{{ $index }}" name="jenis_pelayanan[{{ $index }}][uraian]" class="form-select pelayanan-select" @disabled(!$rekeningTerpilih)>
                     <option value="">{{ $rekeningTerpilih ? 'Pilih Jenis Pelayanan' : 'Pilih kode rekening terlebih dahulu' }}</option>
                     @foreach($rekeningTerpilih['pelayanan'] ?? [] as $pilihan)
                         <option value="{{ $pilihan['uraian'] }}" @selected(!$isManualUraian && $rowUraian === $pilihan['uraian'])>{{ $pilihan['uraian'] }}</option>
