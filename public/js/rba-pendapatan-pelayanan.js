@@ -115,8 +115,30 @@
         const account = catalog.find(account => account.kode_rek === codeSelect.value);
         descriptionSelect.replaceChildren(option(account?.uraian || '', account?.uraian || 'Otomatis sesuai kode rekening'));
     }
+    function syncUraianMode(row, options = {}) {
+        const toggle = row.querySelector('.manual-uraian-toggle');
+        const select = row.querySelector('.pelayanan-select');
+        const manualInput = row.querySelector('.pelayanan-manual-input');
+        if (!toggle || !select || !manualInput) return;
+
+        const isManual = toggle.checked;
+        const account = catalog.find(account => account.kode_rek === codeSelect?.value);
+
+        select.hidden = isManual;
+        select.disabled = isManual || !account;
+        select.required = !isManual;
+
+        manualInput.hidden = !isManual;
+        manualInput.disabled = !isManual;
+        manualInput.required = isManual;
+
+        if (options.focusManual && isManual) {
+            manualInput.focus();
+        }
+    }
     function updateServicePrice(row) {
         if (!codeSelect || !catalog.length) return;
+        if (row.querySelector('.manual-uraian-toggle')?.checked) return;
         const service = referenceService(catalog, codeSelect.value, row.querySelector('.pelayanan-select').value);
         const price = service?.harga_satuan ?? '';
         row.querySelector('.harga-value').value = String(price);
@@ -128,12 +150,31 @@
         const savedPrice = row.querySelector('.harga-value').value;
         const account = catalog.find(account => account.kode_rek === codeSelect.value);
         const select = row.querySelector('.pelayanan-select');
+        const toggle = row.querySelector('.manual-uraian-toggle');
+        const manualInput = row.querySelector('.pelayanan-manual-input');
+
         select.replaceChildren(
             option('', account ? 'Pilih Jenis Pelayanan' : 'Pilih kode rekening terlebih dahulu'),
             ...(account?.pelayanan || []).map(service => option(service.uraian, service.uraian))
         );
-        select.disabled = !account;
-        select.value = referenceService(catalog, codeSelect.value, selected) ? selected : '';
+
+        const isKnownService = Boolean(selected && referenceService(catalog, codeSelect.value, selected));
+        if (selected && !isKnownService && toggle && manualInput) {
+            toggle.checked = true;
+            manualInput.value = selected;
+        }
+
+        select.value = isKnownService ? selected : '';
+        syncUraianMode(row);
+
+        if (toggle?.checked) {
+            if (savedPrice !== '') {
+                row.querySelector('.harga-view').value = savedPrice.replace('.', ',');
+                syncPrice(row);
+            }
+            return;
+        }
+
         if (preservePrice && select.value && savedPrice !== '') {
             row.querySelector('.harga-view').value = savedPrice.replace('.', ',');
             syncPrice(row);
@@ -256,7 +297,11 @@
         return valid && historyValid;
     }
     function initialize(row) {
-        populateServices(row, row.querySelector('.pelayanan-select')?.value || '', true);
+        const isManual = row.querySelector('.manual-uraian-toggle')?.checked;
+        const initialUraian = isManual
+            ? (row.querySelector('.pelayanan-manual-input')?.value || '')
+            : (row.querySelector('.pelayanan-select')?.value || '');
+        populateServices(row, initialUraian, true);
         row.querySelector('.harga-view').value = row.querySelector('.harga-value').value.replace('.', ',');
         row.querySelectorAll('.cagr-view').forEach(view => {
             view.value = row.querySelector('.cagr-value[data-field="' + view.dataset.field + '"]').value.replace('.', ',');
@@ -269,7 +314,11 @@
     rows().forEach(initialize);
     codeSelect?.addEventListener('change', function () {
         updateDescription();
-        rows().forEach(row => populateServices(row, ''));
+        rows().forEach(row => {
+            const isManual = row.querySelector('.manual-uraian-toggle')?.checked;
+            const manualVal = row.querySelector('.pelayanan-manual-input')?.value || '';
+            populateServices(row, isManual ? manualVal : '', isManual);
+        });
         refresh();
     });
     list.addEventListener('input', function (event) {
@@ -280,6 +329,15 @@
         refresh();
     });
     list.addEventListener('change', function (event) {
+        if (event.target.classList.contains('manual-uraian-toggle')) {
+            const row = event.target.closest('.pelayanan-row');
+            syncUraianMode(row, { focusManual: event.target.checked });
+            if (!event.target.checked) {
+                updateServicePrice(row);
+            }
+            refresh();
+            return;
+        }
         if (event.target.classList.contains('pelayanan-select')) {
             updateServicePrice(event.target.closest('.pelayanan-row'));
             refresh();
@@ -373,9 +431,10 @@
             row.querySelectorAll('input[name], select[name]').forEach(input => {
                 const key = input.name.match(/\[([^\]]+)\]$/)?.[1];
                 if (input.classList.contains('cagr-toggle')) input.checked = Boolean(service.gunakan_cagr);
+                else if (input.classList.contains('manual-uraian-toggle') || input.classList.contains('pelayanan-manual-input')) { /* handled by populateServices */ }
                 else if (input.classList.contains('pelayanan-select')) populateServices(row, service.uraian || '');
                 else if (input.classList.contains('unit-pelayanan-select')) { /* handled */ }
-                else if (key !== 'gunakan_cagr' && Object.hasOwn(service, key)) input.value = service[key] ?? '';
+                else if (key !== 'gunakan_cagr' && key !== 'manual_uraian' && Object.hasOwn(service, key)) input.value = service[key] ?? '';
             });
             initialize(row);
         });

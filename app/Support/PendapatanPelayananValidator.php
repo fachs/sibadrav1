@@ -32,6 +32,7 @@ class PendapatanPelayananValidator
                     ->ignore($pendapatan?->id)],
             'jenis_pelayanan' => ['required', 'array', 'min:1', 'max:100'],
             'jenis_pelayanan.*.unit_pelayanan' => ['required', 'string', Rule::in(JenisPelayananPendapatan::unitsFor($blud))],
+            'jenis_pelayanan.*.manual_uraian' => ['sometimes', 'boolean'],
             'jenis_pelayanan.*.uraian' => ['required', 'string', 'max:255'],
             'jenis_pelayanan.*.harga_satuan' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999999.99'],
             'jenis_pelayanan.*.gunakan_cagr' => ['sometimes', 'boolean'],
@@ -65,11 +66,14 @@ class PendapatanPelayananValidator
                 'volume_1', 'volume_2', 'volume_3', 'volume_4', 'satuan_1', 'satuan_2', 'satuan_3', 'satuan_4',
                 'realisasi_tahun_3', 'realisasi_tahun_2', 'realisasi_jan_jun',
             ]));
-            $referensi = $this->referensi->pelayanan($data['kode_rek'], $pelayanan['uraian']);
-            if (!$referensi) {
-                throw ValidationException::withMessages([
-                    'jenis_pelayanan.'.$index.'.uraian' => 'Pilih jenis pelayanan yang sesuai dengan kode rekening terpilih.',
-                ]);
+            $isManualUraian = $request->boolean('jenis_pelayanan.'.$index.'.manual_uraian');
+            if (!$isManualUraian) {
+                $referensi = $this->referensi->pelayanan($data['kode_rek'], $pelayanan['uraian']);
+                if (!$referensi) {
+                    throw ValidationException::withMessages([
+                        'jenis_pelayanan.'.$index.'.uraian' => 'Pilih jenis pelayanan yang sesuai dengan kode rekening terpilih.',
+                    ]);
+                }
             }
             if (!$pelayanan['gunakan_cagr']) {
                 foreach (['realisasi_tahun_3', 'realisasi_tahun_2', 'realisasi_jan_jun'] as $field) {
