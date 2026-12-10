@@ -43,6 +43,7 @@
 
 /* Keep the shared RBA styling confined to the table. */
 .rba-budget.renbut-budget { border: 0; border-radius: 0; }
+.renbut-budget .rba-table-wrap { min-height: 460px; }
 .renbut-budget .rba-table { min-width: 1300px; }
 .renbut-budget .renbut-col-blud { width: 180px; }
 .renbut-budget .renbut-col-description { width: 230px; }

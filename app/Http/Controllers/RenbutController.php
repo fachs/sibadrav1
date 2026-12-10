@@ -27,7 +27,9 @@ class RenbutController extends Controller
         $query = RencanaKebutuhan::withTrashed()
             ->where('tahun_anggaran', TahunRba::selected($request))
             ->with('akuns')
-            ->orderByRaw('deleted_at IS NULL DESC');
+            ->orderByRaw('deleted_at IS NULL DESC')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
 
         // Semua user kecuali Superuser hanya melihat data milik BLUD mereka sendiri
         if (!$user->hasRole('Superuser')) {
@@ -170,7 +172,9 @@ class RenbutController extends Controller
             $query->where('nama_blud', $user->upt);
         }
 
-        $data = $query->orderByRaw('deleted_at IS NULL DESC');
+        $data = $query->orderByRaw('deleted_at IS NULL DESC')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
 
         $canManageDanaAkun = true;
         $canSeeUnitBlud = $user->hasRole('Superuser');
