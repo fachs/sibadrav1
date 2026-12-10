@@ -49,7 +49,7 @@
                         <i class="ri-stethoscope-line text-primary fs-18"></i>
                     </div>
                     <div class="rba-kpi-label">Jasa Layanan</div>
-                    <div class="rba-kpi-value">Rp {{ number_format($totalAgregat['jasa_layanan'] ?? 0, 2, ',', '.') }}</div>
+                    <div class="rba-kpi-value">Rp {{ number_format($totalAgregat['jasa_layanan'] ?? 0, 0, ',', '.') }}</div>
                 </div>
                 <div class="rba-kpi-card">
                     <div class="rba-kpi-top">
@@ -57,7 +57,7 @@
                         <i class="ri-hand-heart-line text-info fs-18"></i>
                     </div>
                     <div class="rba-kpi-label">Hibah &amp; Hasil Kerjasama</div>
-                    <div class="rba-kpi-value">Rp {{ number_format(($totalAgregat['hibah'] ?? 0) + ($totalAgregat['hasil_kerjasama'] ?? 0), 2, ',', '.') }}</div>
+                    <div class="rba-kpi-value">Rp {{ number_format(($totalAgregat['hibah'] ?? 0) + ($totalAgregat['hasil_kerjasama'] ?? 0), 0, ',', '.') }}</div>
                 </div>
                 <div class="rba-kpi-card">
                     <div class="rba-kpi-top">
@@ -65,7 +65,7 @@
                         <i class="ri-government-line text-warning fs-18"></i>
                     </div>
                     <div class="rba-kpi-label">APBD &amp; Lain-Lain Sah</div>
-                    <div class="rba-kpi-value">Rp {{ number_format(($totalAgregat['apbd'] ?? 0) + ($totalAgregat['lain_lain'] ?? 0), 2, ',', '.') }}</div>
+                    <div class="rba-kpi-value">Rp {{ number_format(($totalAgregat['apbd'] ?? 0) + ($totalAgregat['lain_lain'] ?? 0), 0, ',', '.') }}</div>
                 </div>
                 <div class="rba-kpi-card rba-kpi-card--highlight">
                     <div class="rba-kpi-top">
@@ -73,7 +73,7 @@
                         <i class="ri-money-dollar-circle-line text-success fs-18"></i>
                     </div>
                     <div class="rba-kpi-label">Total Pendapatan Seluruh BLUD</div>
-                    <div class="rba-kpi-value">Rp {{ number_format($totalAgregat['total'] ?? 0, 2, ',', '.') }}</div>
+                    <div class="rba-kpi-value">Rp {{ number_format($totalAgregat['total'] ?? 0, 0, ',', '.') }}</div>
                 </div>
             </div>
 
@@ -171,13 +171,13 @@
                                         @endif
                                     </div>
                                 </td>
-                                <td class="text-end pendapatan-amount {{ $jl > 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($jl, 2, ',', '.') }}</td>
-                                <td class="text-end pendapatan-amount {{ $hb > 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($hb, 2, ',', '.') }}</td>
-                                <td class="text-end pendapatan-amount {{ $ks > 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($ks, 2, ',', '.') }}</td>
-                                <td class="text-end pendapatan-amount {{ $ap > 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($ap, 2, ',', '.') }}</td>
-                                <td class="text-end pendapatan-amount {{ $ll > 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($ll, 2, ',', '.') }}</td>
+                                <td class="text-end pendapatan-amount {{ $jl > 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($jl, 0, ',', '.') }}</td>
+                                <td class="text-end pendapatan-amount {{ $hb > 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($hb, 0, ',', '.') }}</td>
+                                <td class="text-end pendapatan-amount {{ $ks > 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($ks, 0, ',', '.') }}</td>
+                                <td class="text-end pendapatan-amount {{ $ap > 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($ap, 0, ',', '.') }}</td>
+                                <td class="text-end pendapatan-amount {{ $ll > 0 ? 'agregat-val-positive' : 'agregat-val-zero' }}">{{ number_format($ll, 0, ',', '.') }}</td>
                                 <td class="text-end pendapatan-amount agregat-total-col fw-bold {{ $tt > 0 ? 'text-success' : 'agregat-val-zero' }}">
-                                    {{ number_format($tt, 2, ',', '.') }}
+                                    {{ number_format($tt, 0, ',', '.') }}
                                 </td>
                                 <td class="text-center">
                                     <a href="{{ route('rba.pendapatan', ['puskesmas' => $row['nama'], 'tahun' => request('tahun')]) }}" class="btn btn-sm btn-soft-primary px-2 py-1" title="Lihat rincian akun {{ $row['nama'] }}">
@@ -194,12 +194,12 @@
                     <tfoot>
                         <tr class="fw-bold">
                             <th scope="row" colspan="2" class="text-center">TOTAL KESELURUHAN</th>
-                            <td class="text-end pendapatan-amount">{{ number_format($totalAgregat['jasa_layanan'] ?? 0, 2, ',', '.') }}</td>
-                            <td class="text-end pendapatan-amount">{{ number_format($totalAgregat['hibah'] ?? 0, 2, ',', '.') }}</td>
-                            <td class="text-end pendapatan-amount">{{ number_format($totalAgregat['hasil_kerjasama'] ?? 0, 2, ',', '.') }}</td>
-                            <td class="text-end pendapatan-amount">{{ number_format($totalAgregat['apbd'] ?? 0, 2, ',', '.') }}</td>
-                            <td class="text-end pendapatan-amount">{{ number_format($totalAgregat['lain_lain'] ?? 0, 2, ',', '.') }}</td>
-                            <td class="text-end text-success pendapatan-amount fs-6">{{ number_format($totalAgregat['total'] ?? 0, 2, ',', '.') }}</td>
+                            <td class="text-end pendapatan-amount">{{ number_format($totalAgregat['jasa_layanan'] ?? 0, 0, ',', '.') }}</td>
+                            <td class="text-end pendapatan-amount">{{ number_format($totalAgregat['hibah'] ?? 0, 0, ',', '.') }}</td>
+                            <td class="text-end pendapatan-amount">{{ number_format($totalAgregat['hasil_kerjasama'] ?? 0, 0, ',', '.') }}</td>
+                            <td class="text-end pendapatan-amount">{{ number_format($totalAgregat['apbd'] ?? 0, 0, ',', '.') }}</td>
+                            <td class="text-end pendapatan-amount">{{ number_format($totalAgregat['lain_lain'] ?? 0, 0, ',', '.') }}</td>
+                            <td class="text-end text-success pendapatan-amount fs-6">{{ number_format($totalAgregat['total'] ?? 0, 0, ',', '.') }}</td>
                             <td></td>
                         </tr>
                     </tfoot>
@@ -236,7 +236,7 @@
                         @foreach($klasifikasi as $key => $klas)
                             @php $items = $groupedByKlasifikasi[$key]->flatten(); @endphp
                             @if($items->isNotEmpty())
-                                <tr class="pendapatan-group pendapatan-group--{{ $key }}"><th scope="row" colspan="2"><div class="d-flex align-items-center gap-2"><i class="ri-folder-2-line" aria-hidden="true"></i><span>{{ $klas['label'] }}</span><span class="pendapatan-group-count">{{ $items->count() }} rincian</span></div></th><td class="text-end pendapatan-amount">{{ number_format($items->sum('jumlah'), 2, ',', '.') }}</td><td></td></tr>
+                                <tr class="pendapatan-group pendapatan-group--{{ $key }}"><th scope="row" colspan="2"><div class="d-flex align-items-center gap-2"><i class="ri-folder-2-line" aria-hidden="true"></i><span>{{ $klas['label'] }}</span><span class="pendapatan-group-count">{{ $items->count() }} rincian</span></div></th><td class="text-end pendapatan-amount">{{ number_format($items->sum('jumlah'), 0, ',', '.') }}</td><td></td></tr>
                                 @php
                                     $subGroups = $klas['prefix'] === '4.1'
                                         ? $items->groupBy(fn ($row) => implode('.', array_slice(explode('.', (string) $row->kode_rek), 0, 3)))
@@ -247,7 +247,7 @@
                                         <tr class="table-light fw-semibold">
                                             <td><span class="pendapatan-account-code">{{ $subPrefix }}</span></td>
                                             <td>{{ $subPrefix === '4.1.02' ? 'Retribusi Daerah' : ($subPrefix === '4.1.04' ? 'Lain-lain PAD yang Sah' : 'Jasa Layanan BLUD') }}</td>
-                                            <td class="text-end pendapatan-amount">{{ number_format($subItems->sum('jumlah'), 2, ',', '.') }}</td>
+                                            <td class="text-end pendapatan-amount">{{ number_format($subItems->sum('jumlah'), 0, ',', '.') }}</td>
                                             <td></td>
                                         </tr>
                                     @endif
@@ -262,7 +262,7 @@
                                                 @include('partials.pendapatan-pelayanan-table', ['pelayanans' => $item->jenisPelayanans])
                                             </details>
                                         </td>
-                                        <td class="text-end pendapatan-amount fw-semibold">{{ number_format($item->jumlah, 2, ',', '.') }}</td>
+                                        <td class="text-end pendapatan-amount fw-semibold">{{ number_format($item->jumlah, 0, ',', '.') }}</td>
                                         <td>
                                             <div class="d-flex align-items-center justify-content-center gap-1">
                                                 <button type="button" class="btn btn-sm btn-warning edit-pendapatan" data-pendapatan-id="{{ $item->id }}" data-record="{{ $item->toJson() }}" data-bs-toggle="modal" data-bs-target="#modalPendapatan" title="Kelola Pelayanan" aria-label="Kelola Pelayanan"><i class="ri-edit-box-line" aria-hidden="true"></i></button>
@@ -282,7 +282,7 @@
                             <tr><td colspan="4" class="pendapatan-empty"><i class="ri-file-list-3-line" aria-hidden="true"></i><p class="fw-semibold text-body-emphasis mb-1">Belum ada rencana pendapatan.</p><p class="small mb-0">Gunakan tombol Tambah Rincian Pendapatan untuk mulai mengisi.</p></td></tr>
                         @endif
                     </tbody>
-                    <tfoot><tr><th scope="row" colspan="2">TOTAL RENCANA PENDAPATAN</th><td class="text-end pendapatan-amount">{{ number_format($grandTotalJumlah, 2, ',', '.') }}</td><td></td></tr></tfoot>
+                    <tfoot><tr><th scope="row" colspan="2">TOTAL RENCANA PENDAPATAN</th><td class="text-end pendapatan-amount">{{ number_format($grandTotalJumlah, 0, ',', '.') }}</td><td></td></tr></tfoot>
                 </table>
             </div>
         @endif

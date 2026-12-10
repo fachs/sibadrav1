@@ -66,7 +66,12 @@
     const catalog = JSON.parse(document.getElementById('referensi-pendapatan')?.textContent || '[]');
     const codeSelect = document.getElementById('kode-rek');
     const descriptionSelect = document.getElementById('uraian-rekening');
-    const format = value => Number(value).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const format = value => Number(value).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    const trimTrailingZeros = value => {
+        const s = String(value ?? '');
+        return s.includes('.') ? s.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '') : s;
+    };
+    const toInputMoney = value => trimTrailingZeros(value).replace('.', ',');
     const rows = () => Array.from(list.querySelectorAll('.pelayanan-row'));
     let nextIndex = Math.max(-1, ...rows().map(row => Number(row.dataset.index))) + 1;
 
@@ -142,7 +147,7 @@
         const service = referenceService(catalog, codeSelect.value, row.querySelector('.pelayanan-select').value);
         const price = service?.harga_satuan ?? '';
         row.querySelector('.harga-value').value = String(price);
-        row.querySelector('.harga-view').value = String(price).replace('.', ',');
+        row.querySelector('.harga-view').value = toInputMoney(price);
         syncPrice(row);
     }
     function populateServices(row, selected, preservePrice = false) {
@@ -169,14 +174,14 @@
 
         if (toggle?.checked) {
             if (savedPrice !== '') {
-                row.querySelector('.harga-view').value = savedPrice.replace('.', ',');
+                row.querySelector('.harga-view').value = toInputMoney(savedPrice);
                 syncPrice(row);
             }
             return;
         }
 
         if (preservePrice && select.value && savedPrice !== '') {
-            row.querySelector('.harga-view').value = savedPrice.replace('.', ',');
+            row.querySelector('.harga-view').value = toInputMoney(savedPrice);
             syncPrice(row);
         } else updateServicePrice(row);
     }
@@ -302,9 +307,9 @@
             ? (row.querySelector('.pelayanan-manual-input')?.value || '')
             : (row.querySelector('.pelayanan-select')?.value || '');
         populateServices(row, initialUraian, true);
-        row.querySelector('.harga-view').value = row.querySelector('.harga-value').value.replace('.', ',');
+        row.querySelector('.harga-view').value = toInputMoney(row.querySelector('.harga-value').value);
         row.querySelectorAll('.cagr-view').forEach(view => {
-            view.value = row.querySelector('.cagr-value[data-field="' + view.dataset.field + '"]').value.replace('.', ',');
+            view.value = toInputMoney(row.querySelector('.cagr-value[data-field="' + view.dataset.field + '"]').value);
         });
         setMode(row);
         syncPrice(row);
@@ -434,7 +439,9 @@
                 else if (input.classList.contains('manual-uraian-toggle') || input.classList.contains('pelayanan-manual-input')) { /* handled by populateServices */ }
                 else if (input.classList.contains('pelayanan-select')) populateServices(row, service.uraian || '');
                 else if (input.classList.contains('unit-pelayanan-select')) { /* handled */ }
-                else if (key !== 'gunakan_cagr' && key !== 'manual_uraian' && Object.hasOwn(service, key)) input.value = service[key] ?? '';
+                else if (key !== 'gunakan_cagr' && key !== 'manual_uraian' && Object.hasOwn(service, key)) {
+                    input.value = input.classList.contains('volume') ? trimTrailingZeros(service[key] ?? 1) : (service[key] ?? '');
+                }
             });
             initialize(row);
         });

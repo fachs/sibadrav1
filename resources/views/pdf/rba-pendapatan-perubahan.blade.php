@@ -22,9 +22,9 @@
     if (!function_exists('formatLebihKurang')) {
         function formatLebihKurang($angka) {
             if ($angka < 0) {
-                return '<span style="color: red;">(' . number_format(abs($angka), 2, ',', '.') . ')</span>';
+                return '<span style="color: red;">(' . number_format(abs($angka), 0, ',', '.') . ')</span>';
             }
-            return number_format($angka, 2, ',', '.');
+            return number_format($angka, 0, ',', '.');
         }
     }
 @endphp
@@ -170,8 +170,8 @@
             <td class="text-center font-bold" style="width: 3.75%;"></td>
             <td class="text-center font-bold" style="width: 3.75%;"></td>
             <td class="font-bold">PENDAPATAN BLUD</td>
-            <td class="text-right font-bold">{{ number_format($grandTotalAwal, 2, ',', '.') }}</td>
-            <td class="text-right font-bold">{{ number_format($grandTotalAkhir, 2, ',', '.') }}</td>
+            <td class="text-right font-bold">{{ number_format($grandTotalAwal, 0, ',', '.') }}</td>
+            <td class="text-right font-bold">{{ number_format($grandTotalAkhir, 0, ',', '.') }}</td>
             <td class="text-right font-bold">{!! formatLebihKurang($grandTotalAkhir - $grandTotalAwal) !!}</td>
         </tr>
         @foreach ($klasifikasi as $key => $klas)
@@ -200,8 +200,8 @@
                 <td class="text-center font-bold" style="width: 3.75%;"></td>
                 <td class="text-center font-bold" style="width: 3.75%;"></td>
                 <td class="font-bold">{{ $label }}</td>
-                <td class="text-right font-bold">{{ number_format($subtotalAwal, 2, ',', '.') }}</td>
-                <td class="text-right font-bold">{{ number_format($subtotalAkhir, 2, ',', '.') }}</td>
+                <td class="text-right font-bold">{{ number_format($subtotalAwal, 0, ',', '.') }}</td>
+                <td class="text-right font-bold">{{ number_format($subtotalAkhir, 0, ',', '.') }}</td>
                 <td class="text-right font-bold">{!! formatLebihKurang($subtotalAkhir - $subtotalAwal) !!}</td>
             </tr>
             @else
@@ -211,8 +211,8 @@
                 <td class="text-center font-bold" style="width: 3.75%;"></td>
                 <td class="text-center font-bold" style="width: 3.75%;"></td>
                 <td class="font-bold">{{ $label }}</td>
-                <td class="text-right font-bold">{{ number_format($subtotalAwal, 2, ',', '.') }}</td>
-                <td class="text-right font-bold">{{ number_format($subtotalAkhir, 2, ',', '.') }}</td>
+                <td class="text-right font-bold">{{ number_format($subtotalAwal, 0, ',', '.') }}</td>
+                <td class="text-right font-bold">{{ number_format($subtotalAkhir, 0, ',', '.') }}</td>
                 <td class="text-right font-bold">{!! formatLebihKurang($subtotalAkhir - $subtotalAwal) !!}</td>
             </tr>
             @endif
@@ -241,8 +241,8 @@
                         <td class="text-center font-bold" style="width: 3.75%;">{{ $sp[2] ?? '' }}</td>
                         <td class="text-center font-bold" style="width: 3.75%;"></td>
                         <td class="font-bold">{{ $subLabel }}</td>
-                        <td class="text-right font-bold">{{ number_format($subAwal, 2, ',', '.') }}</td>
-                        <td class="text-right font-bold">{{ number_format($subAkhir, 2, ',', '.') }}</td>
+                        <td class="text-right font-bold">{{ number_format($subAwal, 0, ',', '.') }}</td>
+                        <td class="text-right font-bold">{{ number_format($subAkhir, 0, ',', '.') }}</td>
                         <td class="text-right font-bold">{!! formatLebihKurang($subAkhir - $subAwal) !!}</td>
                     </tr>
                 @endif
@@ -264,8 +264,8 @@
                     <td class="text-center">{{ $k3 }}</td>
                     <td class="text-center">{{ $k4 }}</td>
                     <td>{{ $sub->uraian_perubahan ?? $sub->uraian }}</td>
-                    <td class="text-right">{{ number_format($jumlahAwal, 2, ',', '.') }}</td>
-                    <td class="text-right">{{ number_format($jumlahAkhir, 2, ',', '.') }}</td>
+                    <td class="text-right">{{ number_format($jumlahAwal, 0, ',', '.') }}</td>
+                    <td class="text-right">{{ number_format($jumlahAkhir, 0, ',', '.') }}</td>
                     <td class="text-right">{!! formatLebihKurang($selisih) !!}</td>
                 </tr>
                 @endforeach
@@ -275,8 +275,8 @@
         <tr>
             <td colspan="4" class="text-center font-bold"></td>
             <td class="font-bold text-left">JUMLAH</td>
-            <td class="text-right font-bold">{{ number_format($grandTotalAwal, 2, ',', '.') }}</td>
-            <td class="text-right font-bold">{{ number_format($grandTotalAkhir, 2, ',', '.') }}</td>
+            <td class="text-right font-bold">{{ number_format($grandTotalAwal, 0, ',', '.') }}</td>
+            <td class="text-right font-bold">{{ number_format($grandTotalAkhir, 0, ',', '.') }}</td>
             <td class="text-right font-bold">{!! formatLebihKurang($grandTotalAkhir - $grandTotalAwal) !!}</td>
         </tr>
 

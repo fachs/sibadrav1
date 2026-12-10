@@ -19,11 +19,11 @@
                     </tr>
                     <tr>
                         <th scope="row">Harga Satuan (Rp)</th>
-                        <td class="rba-service-value">{{ number_format($pelayanan->harga_satuan, 2, ',', '.') }}</td>
+                        <td class="rba-service-value">{{ number_format($pelayanan->harga_satuan, 0, ',', '.') }}</td>
                     </tr>
                     <tr>
                         <th scope="row">Jumlah (Rp)</th>
-                        <td class="rba-service-value fw-semibold">{{ number_format($pelayanan->jumlah, 2, ',', '.') }}</td>
+                        <td class="rba-service-value fw-semibold">{{ number_format($pelayanan->jumlah, 0, ',', '.') }}</td>
                     </tr>
                 </tbody>
             </table>

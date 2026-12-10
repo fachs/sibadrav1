@@ -51,8 +51,12 @@
             </div>
             @for($i = 1; $i <= 4; $i++)
                 <div class="col-sm-6 col-lg-3 manual-field">
+                    @php
+                        $volRaw = (string) ($row['volume_'.$i] ?? 1);
+                        $volClean = str_contains($volRaw, '.') ? rtrim(rtrim($volRaw, '0'), '.') : $volRaw;
+                    @endphp
                     <label for="volume-{{ $index }}-{{ $i }}" class="form-label">Volume {{ $i }}</label>
-                    <input id="volume-{{ $index }}-{{ $i }}" name="jenis_pelayanan[{{ $index }}][volume_{{ $i }}]" type="number" step="0.0001" min="0" max="99999999999.9999" class="form-control volume" required value="{{ $row['volume_'.$i] ?? 1 }}">
+                    <input id="volume-{{ $index }}-{{ $i }}" name="jenis_pelayanan[{{ $index }}][volume_{{ $i }}]" type="number" step="0.0001" min="0" max="99999999999.9999" class="form-control volume" required value="{{ $volClean }}">
                     <label for="satuan-{{ $index }}-{{ $i }}" class="form-label mt-2">Satuan {{ $i }}{{ $i > 1 ? ' (opsional)' : '' }}</label>
                     <input id="satuan-{{ $index }}-{{ $i }}" name="jenis_pelayanan[{{ $index }}][satuan_{{ $i }}]" class="form-control" maxlength="100" @required($i === 1) value="{{ $row['satuan_'.$i] ?? '' }}">
                 </div>

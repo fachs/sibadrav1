@@ -17,7 +17,7 @@
     const code = document.getElementById('tujuan-kode-rek');
     const state = { sumber: null, tujuan: null };
     const copy = value => JSON.parse(JSON.stringify(value));
-    const money = value => 'Rp ' + Number(value).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const money = value => 'Rp ' + Number(value).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
     const selectRecord = id => records.find(record => String(record.id) === String(id));
     const restored = {};
     for (const side of ['sumber', 'tujuan']) {
