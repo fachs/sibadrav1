@@ -54,7 +54,7 @@
                     <label for="volume-{{ $index }}-{{ $i }}" class="form-label">Volume {{ $i }}</label>
                     <input id="volume-{{ $index }}-{{ $i }}" name="jenis_pelayanan[{{ $index }}][volume_{{ $i }}]" type="number" step="0.0001" min="0" max="99999999999.9999" class="form-control volume" required value="{{ $row['volume_'.$i] ?? 1 }}">
                     <label for="satuan-{{ $index }}-{{ $i }}" class="form-label mt-2">Satuan {{ $i }}{{ $i > 1 ? ' (opsional)' : '' }}</label>
-                    <input id="satuan-{{ $index }}-{{ $i }}" name="jenis_pelayanan[{{ $index }}][satuan_{{ $i }}]" class="form-control" maxlength="100" @required($i === 1) value="{{ $row['satuan_'.$i] ?? '' }}" placeholder="{{ ['Orang', 'Kali', 'Bulan', 'Tahun'][$i - 1] }}">
+                    <input id="satuan-{{ $index }}-{{ $i }}" name="jenis_pelayanan[{{ $index }}][satuan_{{ $i }}]" class="form-control" maxlength="100" @required($i === 1) value="{{ $row['satuan_'.$i] ?? '' }}">
                 </div>
             @endfor
             <div class="col-md-6 manual-field">
