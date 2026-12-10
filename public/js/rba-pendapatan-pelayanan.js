@@ -379,7 +379,11 @@
                 services[match[1]][match[2]] = match[2] === 'gunakan_cagr' ? value === '1' : value;
             }
             window.dispatchEvent(new CustomEvent('pendapatan:rincian', { detail: {
-                side: localSide, services: Object.values(services),
+                side: localSide,
+                services: Object.values(services).map(service => ({
+                    ...service,
+                    uraian: (service.uraian_manual || '').trim() !== '' ? service.uraian_manual.trim() : service.uraian,
+                })),
             } }));
             window.bootstrap.Modal.getOrCreateInstance(modal).hide();
         }
@@ -408,10 +412,12 @@
             list.insertAdjacentHTML('beforeend', template.innerHTML.replace(/__INDEX__/g, String(nextIndex++)));
             const row = rows().at(-1);
             updateUnitOptions(row.querySelector('.unit-pelayanan-select'), currentUpt, service.unit_pelayanan);
+            const manualInput = row.querySelector('.pelayanan-manual-input');
+            if (manualInput) manualInput.value = '';
             row.querySelectorAll('input[name], select[name]').forEach(input => {
                 const key = input.name.match(/\[([^\]]+)\]$/)?.[1];
                 if (input.classList.contains('cagr-toggle')) input.checked = Boolean(service.gunakan_cagr);
-                else if (input.classList.contains('pelayanan-manual-input')) input.value = '';
+                else if (input.classList.contains('pelayanan-manual-input')) { /* handled by populateServices */ }
                 else if (input.classList.contains('pelayanan-select')) populateServices(row, service.uraian || '');
                 else if (input.classList.contains('unit-pelayanan-select')) { /* handled */ }
                 else if (key !== 'gunakan_cagr' && key !== 'uraian_manual' && Object.hasOwn(service, key)) {
