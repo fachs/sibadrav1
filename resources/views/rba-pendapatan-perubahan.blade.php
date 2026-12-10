@@ -1,7 +1,7 @@
 @extends('layouts.vertical', ['title' => 'RBA Pendapatan Perubahan', 'subTitle' => 'RBA Perubahan'])
 
 @section('css')
-    <link rel="stylesheet" href="{{ asset('css/rba-tables.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/rba-tables.css') }}?v={{ filemtime(public_path('css/rba-tables.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/rba-perubahan.css') }}">
     @include('partials.rba-agregat-styles')
 @endsection
@@ -395,5 +395,5 @@
 @endsection
 
 @section('script')
-    <script src="{{ asset('js/rba-pendapatan-pelayanan.js') }}"></script>
+    <script src="{{ asset('js/rba-pendapatan-pelayanan.js') }}?v={{ filemtime(public_path('js/rba-pendapatan-pelayanan.js')) }}"></script>
 @endsection

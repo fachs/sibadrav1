@@ -106,6 +106,6 @@
 @endsection
 
 @section('script')
-    <script src="{{ asset('js/rba-pendapatan-pelayanan.js') }}"></script>
-    <script src="{{ asset('js/rba-pendapatan-pergeseran.js') }}"></script>
+    <script src="{{ asset('js/rba-pendapatan-pelayanan.js') }}?v={{ filemtime(public_path('js/rba-pendapatan-pelayanan.js')) }}"></script>
+    <script src="{{ asset('js/rba-pendapatan-pergeseran.js') }}?v={{ filemtime(public_path('js/rba-pendapatan-pergeseran.js')) }}"></script>
 @endsection

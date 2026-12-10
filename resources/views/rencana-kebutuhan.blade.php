@@ -2,8 +2,8 @@
 
 @section('css')
     <link href="https://cdnjs.cloudflare.com/ajax/libs/x-editable/1.5.1/bootstrap-editable/css/bootstrap-editable.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/rba-tables.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/rencana-kebutuhan.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/rba-tables.css') }}?v={{ filemtime(public_path('css/rba-tables.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/rencana-kebutuhan.css') }}?v={{ filemtime(public_path('css/rencana-kebutuhan.css')) }}">
 @endsection
 
 @section('content')
