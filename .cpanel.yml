@@ -3,3 +3,5 @@ deployment:
   tasks:
     - export DEPLOYPATH=/home/siby2769/public_html/
     - /bin/cp -R * $DEPLOYPATH
+    - /bin/cp -R public/css public/js public/images public/build $DEPLOYPATH
+    - /bin/rm -f ${DEPLOYPATH}storage/framework/views/*.php
