@@ -61,7 +61,7 @@
             <td style="width:10px;">:</td>
             <td>
                 <strong>
-                    @if (strtolower(trim((string) $user->upt)) === 'dinas kesehatan')
+                    @if ($isDinkes ?? (strtolower(trim((string) $user->upt)) === 'dinas kesehatan'))
                         {{ $selectedUnitBludName ?? 'Semua Unit BLUD' }}
                     @else
                         {{ $user->upt }}
@@ -184,11 +184,12 @@
 
         <div style="page-break-inside: avoid;">
         @php
-            $kapus = \App\Models\User::where('role', 'Kepala Puskesmas')
-                                     ->where('upt', $user->upt)
+            $targetUpt = $selectedUnitBludName ?: $user->upt;
+            $kapus = \App\Models\User::withRole('Kepala Puskesmas')
+                                     ->where('upt', $targetUpt)
                                      ->first();
-            $bendahara = \App\Models\User::where('role', 'Bendahara Penerimaan')
-                                         ->where('upt', $user->upt)
+            $bendahara = \App\Models\User::withRole('Bendahara Penerimaan')
+                                         ->where('upt', $targetUpt)
                                          ->first();
         @endphp
         <table class="ttd no-border">

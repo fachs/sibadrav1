@@ -149,6 +149,8 @@ Route::middleware(['auth', \App\Http\Middleware\GunakanTahunAnggaran::class])->g
 
     Route::get('/buku-penerimaan-penyetoran', [CetakBukuController::class, 'index'])->name('buku-penerimaan-penyetoran.index');
     Route::get('/buku-penerimaan-penyetoran/pdf', [CetakBukuController::class, 'pdf'])->name('buku-penerimaan-penyetoran.pdf');
+    Route::get('/bku-penerimaan', [CetakBukuController::class, 'bkuPenerimaan'])->name('bku-penerimaan.index');
+    Route::get('/bku-penerimaan/pdf', [CetakBukuController::class, 'pdf'])->name('bku-penerimaan.pdf');
 
     Route::post('/rencana-kebutuhan/update-akun', [RenbutController::class, 'updateAkun']);
     Route::put('/rencana-kebutuhan/{id}', [RenbutController::class, 'update'])->name('rencana-kebutuhan.update');

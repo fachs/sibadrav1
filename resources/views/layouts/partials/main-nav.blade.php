@@ -195,7 +195,7 @@
                     </a>
                </li>
 
-               @if(Auth::user()->hasAnyRole(['Pejabat Keuangan', 'Bendahara Pengeluaran', 'Kepala Puskesmas']) || Auth::user()->isDinasKesehatan())
+               @if(Auth::user()->hasAnyRole(['Pejabat Keuangan', 'Bendahara Pengeluaran', 'Kepala Puskesmas', 'Superuser', 'Perencanaan', 'Kepala Dinas', 'Sekretaris Dinas']) || Auth::user()->isDinasKesehatan())
                <li class="nav-item">
                     <a class="nav-link menu-arrow" href="#sidebarBku" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarBku">
                          <span class="nav-icon">
@@ -205,6 +205,11 @@
                     </a>
                     <div class="collapse" id="sidebarBku">
                          <ul class="nav sub-navbar-nav">
+                              @if(Auth::user()->hasAnyRole(['Superuser', 'Perencanaan', 'Kepala Dinas', 'Sekretaris Dinas', 'Dinas', 'Dinas Kesehatan']) || Auth::user()->isDinasKesehatan())
+                              <li class="sub-nav-item">
+                                   <a class="sub-nav-link {{ request()->routeIs('bku-penerimaan.*') ? 'active' : '' }}" href="{{ route('bku-penerimaan.index') }}">BKU Penerimaan</a>
+                              </li>
+                              @endif
                               @if(Auth::user()->hasAnyRole(['Pejabat Keuangan', 'Kepala Puskesmas']) || Auth::user()->isDinasKesehatan())
                               <li class="sub-nav-item">
                                    <a class="sub-nav-link" href="{{ route('bku-pejabat-keuangan.index')}}">BKU Pejabat Keuangan</a>
