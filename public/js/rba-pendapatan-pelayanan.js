@@ -66,48 +66,9 @@
     const catalog = JSON.parse(document.getElementById('referensi-pendapatan')?.textContent || '[]');
     const codeSelect = document.getElementById('kode-rek');
     const descriptionSelect = document.getElementById('uraian-rekening');
-    const format = value => Number(value).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-    const trimTrailingZeros = value => {
-        const s = String(value ?? '');
-        return s.includes('.') ? s.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '') : s;
-    };
-    const toInputMoney = value => trimTrailingZeros(value).replace('.', ',');
+    const format = value => Number(value).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const rows = () => Array.from(list.querySelectorAll('.pelayanan-row'));
     let nextIndex = Math.max(-1, ...rows().map(row => Number(row.dataset.index))) + 1;
-
-    const PUSKESMAS_UNITS = ['Klaster 1', 'Klaster 2', 'Klaster 3', 'Klaster 4', 'Lintas Klaster'];
-    const LABKES_UNITS = [
-        'Manajemen',
-        'Tim Kerja Mutu',
-        'Tim Program Layanan Laboratorium Klinik',
-        'Tim Program Biomolekuler',
-        'Tim Penguatan SDM & Kemitraan',
-        'Tim Surveilans Faktor Resiko Kesehatan & Kejadian Luar biasa',
-        'Tim Program Layanan Laboratorium Kesehatan Masyarakat',
-    ];
-
-    function getUnitsFor(upt) {
-        return String(upt || '').trim() === 'Labkes Kota Sukabumi' ? LABKES_UNITS : PUSKESMAS_UNITS;
-    }
-
-    function updateUnitOptions(select, upt, selectedValue) {
-        if (!select) return;
-        const units = getUnitsFor(upt);
-        const val = selectedValue !== undefined && selectedValue !== null ? String(selectedValue) : select.value;
-        select.replaceChildren(
-            option('', 'Pilih Unit Pelayanan'),
-            ...units.map(u => {
-                const opt = option(u, u);
-                if (u === val) opt.selected = true;
-                return opt;
-            })
-        );
-        if (val && !units.includes(val)) {
-            const customOpt = option(val, val);
-            customOpt.selected = true;
-            select.appendChild(customOpt);
-        }
-    }
 
     function option(value, text) {
         const element = document.createElement('option');
@@ -120,18 +81,12 @@
         const account = catalog.find(account => account.kode_rek === codeSelect.value);
         descriptionSelect.replaceChildren(option(account?.uraian || '', account?.uraian || 'Otomatis sesuai kode rekening'));
     }
-    function syncUraianRequired(row) {
-        const select = row.querySelector('.pelayanan-select');
-        if (!select) return;
-        select.required = false;
-    }
     function updateServicePrice(row) {
         if (!codeSelect || !catalog.length) return;
-        if (row.querySelector('.pelayanan-manual-input')?.value.trim()) return;
         const service = referenceService(catalog, codeSelect.value, row.querySelector('.pelayanan-select').value);
         const price = service?.harga_satuan ?? '';
         row.querySelector('.harga-value').value = String(price);
-        row.querySelector('.harga-view').value = toInputMoney(price);
+        row.querySelector('.harga-view').value = String(price).replace('.', ',');
         syncPrice(row);
     }
     function populateServices(row, selected, preservePrice = false) {
@@ -139,32 +94,14 @@
         const savedPrice = row.querySelector('.harga-value').value;
         const account = catalog.find(account => account.kode_rek === codeSelect.value);
         const select = row.querySelector('.pelayanan-select');
-        const manualInput = row.querySelector('.pelayanan-manual-input');
-
         select.replaceChildren(
             option('', account ? 'Pilih Jenis Pelayanan' : 'Pilih kode rekening terlebih dahulu'),
             ...(account?.pelayanan || []).map(service => option(service.uraian, service.uraian))
         );
         select.disabled = !account;
-
-        const isKnownService = Boolean(selected && referenceService(catalog, codeSelect.value, selected));
-        if (selected && !isKnownService && manualInput) {
-            manualInput.value = selected;
-        }
-
-        select.value = isKnownService ? selected : '';
-        syncUraianRequired(row);
-
-        if (manualInput?.value.trim()) {
-            if (savedPrice !== '') {
-                row.querySelector('.harga-view').value = toInputMoney(savedPrice);
-                syncPrice(row);
-            }
-            return;
-        }
-
-        if (preservePrice && savedPrice !== '') {
-            row.querySelector('.harga-view').value = toInputMoney(savedPrice);
+        select.value = referenceService(catalog, codeSelect.value, selected) ? selected : '';
+        if (preservePrice && select.value && savedPrice !== '') {
+            row.querySelector('.harga-view').value = savedPrice.replace('.', ',');
             syncPrice(row);
         } else updateServicePrice(row);
     }
@@ -285,14 +222,10 @@
         return valid && historyValid;
     }
     function initialize(row) {
-        const manualVal = row.querySelector('.pelayanan-manual-input')?.value.trim() || '';
-        const initialUraian = manualVal !== ''
-            ? manualVal
-            : (row.querySelector('.pelayanan-select')?.value || '');
-        populateServices(row, initialUraian, true);
-        row.querySelector('.harga-view').value = toInputMoney(row.querySelector('.harga-value').value);
+        populateServices(row, row.querySelector('.pelayanan-select')?.value || '', true);
+        row.querySelector('.harga-view').value = row.querySelector('.harga-value').value.replace('.', ',');
         row.querySelectorAll('.cagr-view').forEach(view => {
-            view.value = toInputMoney(row.querySelector('.cagr-value[data-field="' + view.dataset.field + '"]').value);
+            view.value = row.querySelector('.cagr-value[data-field="' + view.dataset.field + '"]').value.replace('.', ',');
         });
         setMode(row);
         syncPrice(row);
@@ -302,34 +235,19 @@
     rows().forEach(initialize);
     codeSelect?.addEventListener('change', function () {
         updateDescription();
-        rows().forEach(row => {
-            const manualVal = row.querySelector('.pelayanan-manual-input')?.value.trim() || '';
-            populateServices(row, manualVal, manualVal !== '');
-        });
+        rows().forEach(row => populateServices(row, ''));
         refresh();
     });
     list.addEventListener('input', function (event) {
         const row = event.target.closest('.pelayanan-row');
         if (!row) return;
-        if (event.target.classList.contains('pelayanan-manual-input')) {
-            if (event.target.value.trim() !== '') {
-                const select = row.querySelector('.pelayanan-select');
-                if (select) select.value = '';
-            }
-            syncUraianRequired(row);
-        }
         if (event.target.classList.contains('harga-view')) syncPrice(row);
         if (event.target.classList.contains('cagr-view')) syncHistory(row);
         refresh();
     });
     list.addEventListener('change', function (event) {
         if (event.target.classList.contains('pelayanan-select')) {
-            const row = event.target.closest('.pelayanan-row');
-            if (event.target.value !== '') {
-                const manualInput = row.querySelector('.pelayanan-manual-input');
-                if (manualInput) manualInput.value = '';
-            }
-            updateServicePrice(row);
+            updateServicePrice(event.target.closest('.pelayanan-row'));
             refresh();
             return;
         }
@@ -389,11 +307,7 @@
                 services[match[1]][match[2]] = match[2] === 'gunakan_cagr' ? value === '1' : value;
             }
             window.dispatchEvent(new CustomEvent('pendapatan:rincian', { detail: {
-                side: localSide,
-                services: Object.values(services).map(service => ({
-                    ...service,
-                    uraian: (service.uraian_manual || '').trim() !== '' ? service.uraian_manual.trim() : service.uraian,
-                })),
+                side: localSide, services: Object.values(services),
             } }));
             window.bootstrap.Modal.getOrCreateInstance(modal).hide();
         }
@@ -415,34 +329,20 @@
         form.querySelectorAll('.pendapatan-errors').forEach(element => { element.hidden = true; });
         list.innerHTML = '';
         nextIndex = 0;
-        const currentUpt = record?.nama_blud || blud?.value || form.dataset.currentUpt || form.dataset.userUpt || '';
-        updateUnitOptions(template.content.querySelector('.unit-pelayanan-select'), currentUpt);
         const data = record?.jenis_pelayanans?.length ? record.jenis_pelayanans : [{}];
         data.forEach(service => {
             list.insertAdjacentHTML('beforeend', template.innerHTML.replace(/__INDEX__/g, String(nextIndex++)));
             const row = rows().at(-1);
-            updateUnitOptions(row.querySelector('.unit-pelayanan-select'), currentUpt, service.unit_pelayanan);
-            const manualInput = row.querySelector('.pelayanan-manual-input');
-            if (manualInput) manualInput.value = '';
             row.querySelectorAll('input[name], select[name]').forEach(input => {
                 const key = input.name.match(/\[([^\]]+)\]$/)?.[1];
                 if (input.classList.contains('cagr-toggle')) input.checked = Boolean(service.gunakan_cagr);
-                else if (input.classList.contains('pelayanan-manual-input')) { /* handled by populateServices */ }
                 else if (input.classList.contains('pelayanan-select')) populateServices(row, service.uraian || '');
-                else if (input.classList.contains('unit-pelayanan-select')) { /* handled */ }
-                else if (key !== 'gunakan_cagr' && key !== 'uraian_manual' && Object.hasOwn(service, key)) {
-                    input.value = input.classList.contains('volume') ? trimTrailingZeros(service[key] ?? 1) : (service[key] ?? '');
-                }
+                else if (key !== 'gunakan_cagr' && Object.hasOwn(service, key)) input.value = service[key] ?? '';
             });
             initialize(row);
         });
         refresh();
     }
-    document.getElementById('nama-blud')?.addEventListener('change', function () {
-        const upt = this.value || form.dataset.userUpt || '';
-        rows().forEach(row => updateUnitOptions(row.querySelector('.unit-pelayanan-select'), upt));
-        updateUnitOptions(template.content.querySelector('.unit-pelayanan-select'), upt);
-    });
     document.getElementById('tambah-pendapatan')?.addEventListener('click', () => openEditor());
     window.addEventListener('pendapatan:open', function (event) {
         if (!isLocalEditor) return;
