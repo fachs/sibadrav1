@@ -9,6 +9,7 @@ use App\Models\UnitBlud;
 use App\Support\TahunRba;
 use App\Support\PembiayaanValidator;
 use App\Models\BkuBendaharaPengeluaran;
+use App\Services\RbaExcelExporter;
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
@@ -1191,7 +1192,7 @@ class RoController extends Controller
         return $filters;
     }
     
-    public function downloadPdf()
+    private function prepareBelanjaMurniPayload(): array
     {
         $user = auth()->user();
         $isPerencanaanOrSuperuser = $user->hasAnyRole(['Superuser', 'Perencanaan', 'Dinas', 'Dinas Kesehatan']) || $user->isDinasKesehatan();
@@ -1208,7 +1209,6 @@ class RoController extends Controller
 
         $query = RencanaKebutuhan::with('akuns')->where('tahun_anggaran', TahunRba::selected());
 
-        // selain Perencanaan / Superuser, batasi berdasarkan BLUD user login
         if (!$isPerencanaanOrSuperuser && !$this->isPrivilegedRole($user)) {
             $query->where('nama_blud', $user->upt)
                 ->whereIn('nama_unit', $user->roleNames());
@@ -1241,17 +1241,29 @@ class RoController extends Controller
         $tahun = TahunRba::selected();
         $kinerjaKegiatan = $penandatangan ? $penandatangan->kinerjaKegiatans()->where('tahun', $tahun)->first() : null;
 
-        $pdf = Pdf::loadView('pdf.rba', array_merge($data, compact('grouped', 'user', 'penandatangan', 'uptName', 'kinerjaKegiatan', 'tahun')))
-            ->setPaper('A4', ($data['isAllBlud'] ?? false) ? 'landscape' : 'portrait');
-            
-        $filename = 'RBA-' . $uptName . '-' . now()->format('Ymd-His') . '.pdf';
+        return array_merge($data, compact('grouped', 'user', 'penandatangan', 'uptName', 'kinerjaKegiatan', 'tahun'));
+    }
+
+    public function downloadPdf()
+    {
+        $payload = $this->prepareBelanjaMurniPayload();
+        $pdf = Pdf::loadView('pdf.rba', $payload)
+            ->setPaper('A4', ($payload['isAllBlud'] ?? false) ? 'landscape' : 'portrait');
+
+        $filename = 'RBA-' . $payload['uptName'] . '-' . now()->format('Ymd-His') . '.pdf';
 
         return $pdf->download($filename);
     }
-    public function downloadBelanjaPerubahanPdf()
+
+    public function downloadExcel(RbaExcelExporter $exporter)
+    {
+        return $exporter->downloadBelanja($this->prepareBelanjaMurniPayload(), false);
+    }
+
+    private function prepareBelanjaPerubahanPayload(): array
     {
         $user = auth()->user();
-        
+
         $klasifikasi = [
             'belanja_pegawai'           => ['prefix' => '5.1.01', 'label' => '5.1.01 - BELANJA PEGAWAI BLUD',                     'color' => 'table-primary'],
             'belanja_barang_jasa'       => ['prefix' => '5.1.02', 'label' => '5.1.02 - BELANJA BARANG DAN JASA BLUD',             'color' => 'table-info'],
@@ -1276,68 +1288,112 @@ class RoController extends Controller
         $tahun = TahunRba::selected();
         $kinerjaKegiatan = $penandatangan ? $penandatangan->kinerjaKegiatans()->where('tahun', $tahun)->first() : null;
 
-        $pdf = Pdf::loadView('pdf.rba-belanja-perubahan', array_merge($data, [
+        return array_merge($data, [
             'user' => $user,
             'uptName' => $uptName,
             'penandatangan' => $penandatangan,
             'kinerjaKegiatan' => $kinerjaKegiatan,
             'tahun' => $tahun,
-        ]))->setPaper('legal', 'landscape');
+        ]);
+    }
 
-        $filename = 'RBA-Perubahan-Belanja-' . $uptName . '-' . now()->format('Ymd-His') . '.pdf';
+    public function downloadBelanjaPerubahanPdf()
+    {
+        $payload = $this->prepareBelanjaPerubahanPayload();
+        $pdf = Pdf::loadView('pdf.rba-belanja-perubahan', $payload)->setPaper('legal', 'landscape');
+
+        $filename = 'RBA-Perubahan-Belanja-' . $payload['uptName'] . '-' . now()->format('Ymd-His') . '.pdf';
 
         return $pdf->download($filename);
+    }
+
+    public function downloadBelanjaPerubahanExcel(RbaExcelExporter $exporter)
+    {
+        return $exporter->downloadBelanja($this->prepareBelanjaPerubahanPayload(), true);
+    }
+
+    private function preparePendapatanPayload(bool $isPerubahan = false): array
+    {
+        $user = auth()->user();
+
+        $klasifikasi = [
+            'jasa_layanan' => ['prefix' => '4.1', 'label' => 'JASA LAYANAN', 'color' => 'table-primary'],
+            'hibah'        => ['prefix' => '4.2', 'label' => 'HIBAH', 'color' => 'table-info'],
+            'kerjasama'    => ['prefix' => '4.3', 'label' => 'HASIL KERJASAMA', 'color' => 'table-success'],
+            'apbd'         => ['prefix' => '4.4', 'label' => 'APBD', 'color' => 'table-warning'],
+            'lain_lain'    => ['prefix' => '4.5', 'label' => 'LAIN-LAIN PENDAPATAN BLUD YANG SAH', 'color' => 'table-secondary'],
+        ];
+
+        $data = $this->getPendapatanData($klasifikasi, $isPerubahan, $isPerubahan);
+
+        if ($isPerubahan) {
+            $multiBlud = \App\Support\AlurPerubahanPendapatan::isSuperuser($user) || \App\Support\AlurPerubahanPendapatan::isDinas($user);
+            $uptName = $multiBlud ? (request('puskesmas') ?: 'Semua Unit BLUD') : $user->upt;
+            if ($multiBlud && request()->has('puskesmas') && request('puskesmas') != '') {
+                $uptName = request('puskesmas');
+            }
+        } else {
+            $uptName = $user->upt;
+            if (($data['isPerencanaanOrSuperuser'] ?? false) && request()->has('puskesmas') && request('puskesmas') != '') {
+                $uptName = request('puskesmas');
+            } elseif ($data['isAllBlud'] ?? false) {
+                $uptName = 'Seluruh BLUD Kota Sukabumi';
+            }
+        }
+
+        $penandatangan = UnitBlud::query()
+            ->whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $uptName))])
+            ->first();
+
+        return array_merge($data, [
+            'user' => $user,
+            'uptName' => $uptName,
+            'penandatangan' => $penandatangan,
+        ]);
     }
 
     public function downloadPendapatanPerubahanPdf()
     {
-        $user = auth()->user();
-        
-        $klasifikasi = [
-            'jasa_layanan' => ['prefix' => '4.1', 'label' => 'JASA LAYANAN', 'color' => 'table-primary'],
-            'hibah'        => ['prefix' => '4.2', 'label' => 'HIBAH', 'color' => 'table-info'],
-            'kerjasama'    => ['prefix' => '4.3', 'label' => 'HASIL KERJASAMA', 'color' => 'table-success'],
-            'apbd'         => ['prefix' => '4.4', 'label' => 'APBD', 'color' => 'table-warning'],
-            'lain_lain'    => ['prefix' => '4.5', 'label' => 'LAIN-LAIN PENDAPATAN BLUD YANG SAH', 'color' => 'table-secondary'],
-        ];
+        $payload = $this->preparePendapatanPayload(true);
+        $pdf = Pdf::loadView('pdf.rba-pendapatan-perubahan', $payload)
+            ->setPaper('A4', ($payload['isAllBlud'] ?? false) ? 'landscape' : 'portrait');
 
-        $data = $this->getPendapatanData($klasifikasi, true, true);
-
-        $multiBlud = \App\Support\AlurPerubahanPendapatan::isSuperuser($user) || \App\Support\AlurPerubahanPendapatan::isDinas($user);
-        $uptName = $multiBlud ? (request('puskesmas') ?: 'Semua Unit BLUD') : $user->upt;
-        if ($multiBlud && request()->has('puskesmas') && request('puskesmas') != '') {
-            $uptName = request('puskesmas');
-        }
-
-        $penandatangan = UnitBlud::query()
-            ->whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $uptName))])
-            ->first();
-
-        // Pass everything to the view
-        $pdf = Pdf::loadView('pdf.rba-pendapatan-perubahan', array_merge($data, [
-            'user' => $user,
-            'uptName' => $uptName,
-            'penandatangan' => $penandatangan,
-        ]))->setPaper('A4', ($data['isAllBlud'] ?? false) ? 'landscape' : 'portrait');
-
-        $filename = 'RBA-Perubahan-Pendapatan-' . $uptName . '-' . now()->format('Ymd-His') . '.pdf';
+        $filename = 'RBA-Perubahan-Pendapatan-' . $payload['uptName'] . '-' . now()->format('Ymd-His') . '.pdf';
 
         return $pdf->download($filename);
+    }
+
+    public function downloadPendapatanPerubahanExcel(RbaExcelExporter $exporter)
+    {
+        return $exporter->downloadPendapatan($this->preparePendapatanPayload(true), true);
     }
 
     public function downloadPendapatanPdf()
     {
+        $payload = $this->preparePendapatanPayload(false);
+        $pdf = Pdf::loadView('pdf.rba-pendapatan', $payload)
+            ->setPaper('A4', ($payload['isAllBlud'] ?? false) ? 'landscape' : 'portrait');
+
+        $filename = 'RBA-Pendapatan-' . $payload['uptName'] . '-' . now()->format('Ymd-His') . '.pdf';
+
+        return $pdf->download($filename);
+    }
+
+    public function downloadPendapatanExcel(RbaExcelExporter $exporter)
+    {
+        return $exporter->downloadPendapatan($this->preparePendapatanPayload(false), false);
+    }
+
+    private function preparePembiayaanPayload(bool $isPerubahan = false): array
+    {
         $user = auth()->user();
-        
+
         $klasifikasi = [
-            'jasa_layanan' => ['prefix' => '4.1', 'label' => 'JASA LAYANAN', 'color' => 'table-primary'],
-            'hibah'        => ['prefix' => '4.2', 'label' => 'HIBAH', 'color' => 'table-info'],
-            'kerjasama'    => ['prefix' => '4.3', 'label' => 'HASIL KERJASAMA', 'color' => 'table-success'],
-            'apbd'         => ['prefix' => '4.4', 'label' => 'APBD', 'color' => 'table-warning'],
-            'lain_lain'    => ['prefix' => '4.5', 'label' => 'LAIN-LAIN PENDAPATAN BLUD YANG SAH', 'color' => 'table-secondary'],
+            'penerimaan_pembiayaan'  => ['prefix' => '6.1', 'label' => '6.1 - PENERIMAAN PEMBIAYAAN',  'color' => 'table-primary'],
+            'pengeluaran_pembiayaan' => ['prefix' => '6.2', 'label' => '6.2 - PENGELUARAN PEMBIAYAAN', 'color' => 'table-info'],
         ];
 
-        $data = $this->getPendapatanData($klasifikasi);
+        $data = $this->getPembiayaanData($klasifikasi, $isPerubahan, $isPerubahan);
 
         $uptName = $user->upt;
         if (($data['isPerencanaanOrSuperuser'] ?? false) && request()->has('puskesmas') && request('puskesmas') != '') {
@@ -1350,83 +1406,43 @@ class RoController extends Controller
             ->whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $uptName))])
             ->first();
 
-        // Pass everything to the view
-        $pdf = Pdf::loadView('pdf.rba-pendapatan', array_merge($data, [
+        return array_merge($data, [
             'user' => $user,
             'uptName' => $uptName,
             'penandatangan' => $penandatangan,
-        ]))->setPaper('A4', ($data['isAllBlud'] ?? false) ? 'landscape' : 'portrait');
-
-        $filename = 'RBA-Pendapatan-' . $uptName . '-' . now()->format('Ymd-His') . '.pdf';
-
-        return $pdf->download($filename);
+        ]);
     }
 
     public function downloadPembiayaanPerubahanPdf()
     {
-        $user = auth()->user();
-        
-        $klasifikasi = [
-            'penerimaan_pembiayaan'  => ['prefix' => '6.1', 'label' => '6.1 - PENERIMAAN PEMBIAYAAN',  'color' => 'table-primary'],
-            'pengeluaran_pembiayaan' => ['prefix' => '6.2', 'label' => '6.2 - PENGELUARAN PEMBIAYAAN', 'color' => 'table-info'],
-        ];
+        $payload = $this->preparePembiayaanPayload(true);
+        $pdf = Pdf::loadView('pdf.rba-pembiayaan-perubahan', $payload)
+            ->setPaper('A4', ($payload['isAllBlud'] ?? false) ? 'landscape' : 'portrait');
 
-        $data = $this->getPembiayaanData($klasifikasi, true, true);
-
-        $uptName = $user->upt;
-        if (($data['isPerencanaanOrSuperuser'] ?? false) && request()->has('puskesmas') && request('puskesmas') != '') {
-            $uptName = request('puskesmas');
-        } elseif ($data['isAllBlud'] ?? false) {
-            $uptName = 'Seluruh BLUD Kota Sukabumi';
-        }
-
-        $penandatangan = UnitBlud::query()
-            ->whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $uptName))])
-            ->first();
-
-        $pdf = Pdf::loadView('pdf.rba-pembiayaan-perubahan', array_merge($data, [
-            'user' => $user,
-            'uptName' => $uptName,
-            'penandatangan' => $penandatangan,
-        ]))->setPaper('A4', ($data['isAllBlud'] ?? false) ? 'landscape' : 'portrait');
-
-        $filename = 'RBA-Perubahan-Pembiayaan-' . $uptName . '-' . $data['tahunRba'] . '-' . now()->format('Ymd-His') . '.pdf';
+        $filename = 'RBA-Perubahan-Pembiayaan-' . $payload['uptName'] . '-' . $payload['tahunRba'] . '-' . now()->format('Ymd-His') . '.pdf';
 
         return $pdf->download($filename);
     }
 
+    public function downloadPembiayaanPerubahanExcel(RbaExcelExporter $exporter)
+    {
+        return $exporter->downloadPembiayaan($this->preparePembiayaanPayload(true), true);
+    }
+
     public function downloadPembiayaanPdf()
     {
-        $user = auth()->user();
-        
-        $klasifikasi = [
-            'penerimaan_pembiayaan'  => ['prefix' => '6.1', 'label' => '6.1 - PENERIMAAN PEMBIAYAAN',  'color' => 'table-primary'],
-            'pengeluaran_pembiayaan' => ['prefix' => '6.2', 'label' => '6.2 - PENGELUARAN PEMBIAYAAN', 'color' => 'table-info'],
-        ];
+        $payload = $this->preparePembiayaanPayload(false);
+        $pdf = Pdf::loadView('pdf.rba-pembiayaan', $payload)
+            ->setPaper('A4', ($payload['isAllBlud'] ?? false) ? 'landscape' : 'portrait');
 
-        $data = $this->getPembiayaanData($klasifikasi);
-
-        $uptName = $user->upt;
-        if (($data['isPerencanaanOrSuperuser'] ?? false) && request()->has('puskesmas') && request('puskesmas') != '') {
-            $uptName = request('puskesmas');
-        } elseif ($data['isAllBlud'] ?? false) {
-            $uptName = 'Seluruh BLUD Kota Sukabumi';
-        }
-
-        $penandatangan = UnitBlud::query()
-            ->whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $uptName))])
-            ->first();
-
-        // Pass everything to the view
-        $pdf = Pdf::loadView('pdf.rba-pembiayaan', array_merge($data, [
-            'user' => $user,
-            'uptName' => $uptName,
-            'penandatangan' => $penandatangan,
-        ]))->setPaper('A4', ($data['isAllBlud'] ?? false) ? 'landscape' : 'portrait');
-
-        $filename = 'RBA-Pembiayaan-' . $uptName . '-' . $data['tahunRba'] . '-' . now()->format('Ymd-His') . '.pdf';
+        $filename = 'RBA-Pembiayaan-' . $payload['uptName'] . '-' . $payload['tahunRba'] . '-' . now()->format('Ymd-His') . '.pdf';
 
         return $pdf->download($filename);
+    }
+
+    public function downloadPembiayaanExcel(RbaExcelExporter $exporter)
+    {
+        return $exporter->downloadPembiayaan($this->preparePembiayaanPayload(false), false);
     }
 
     public function store(Request $request)
@@ -1589,16 +1605,16 @@ class RoController extends Controller
         ));
     }
 
-    public function downloadRingkasanPdf()
+    private function prepareRingkasanPayload(bool $isPerubahan = false): array
     {
         $klasifikasiPendapatan = ['pendapatan' => ['prefix' => '4', 'label' => '4 - PENDAPATAN', 'color' => 'table-primary']];
         $klasifikasiBelanja = ['belanja' => ['prefix' => '5', 'label' => '5 - BELANJA', 'color' => 'table-info']];
         $klasifikasiPembiayaan = ['pembiayaan' => ['prefix' => '6', 'label' => '6 - PEMBIAYAAN', 'color' => 'table-success']];
 
-        $pendapatan = $this->getPendapatanData($klasifikasiPendapatan, false, false);
-        $belanja = $this->getRbaData($klasifikasiBelanja, false, false);
-        $pembiayaan = $this->getPembiayaanData($klasifikasiPembiayaan, false, false);
-        
+        $pendapatan = $this->getPendapatanData($klasifikasiPendapatan, $isPerubahan, $isPerubahan);
+        $belanja = $this->getRbaData($klasifikasiBelanja, $isPerubahan, $isPerubahan);
+        $pembiayaan = $this->getPembiayaanData($klasifikasiPembiayaan, $isPerubahan, $isPerubahan);
+
         $user = auth()->user();
         $isPerencanaanOrSuperuser = $user->hasAnyRole(['Superuser', 'Perencanaan', 'Dinas', 'Dinas Kesehatan']) || $user->isDinasKesehatan();
         $isAllBlud = $isPerencanaanOrSuperuser && (!request()->has('puskesmas') || request('puskesmas') == '');
@@ -1612,13 +1628,25 @@ class RoController extends Controller
             $uptName = 'Seluruh BLUD Kota Sukabumi';
         }
         $penandatangan = \App\Models\UnitBlud::query()->whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $uptName))])->first();
-        
         $tahun = TahunRba::selected();
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.rba-ringkasan', compact(
+
+        return compact(
             'pendapatan', 'belanja', 'pembiayaan', 'user', 'uptName', 'penandatangan', 'tahun',
             'isAllBlud', 'agregatRingkasan', 'totalAgregatRingkasan'
-        ))->setPaper('a4', $isAllBlud ? 'landscape' : 'portrait');
-        return $pdf->stream('Ringkasan_RBA_'.$uptName.'_'.$tahun.'.pdf');
+        );
+    }
+
+    public function downloadRingkasanPdf()
+    {
+        $payload = $this->prepareRingkasanPayload(false);
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.rba-ringkasan', $payload)
+            ->setPaper('a4', $payload['isAllBlud'] ? 'landscape' : 'portrait');
+        return $pdf->stream('Ringkasan_RBA_' . $payload['uptName'] . '_' . $payload['tahun'] . '.pdf');
+    }
+
+    public function downloadRingkasanExcel(RbaExcelExporter $exporter)
+    {
+        return $exporter->downloadRingkasan($this->prepareRingkasanPayload(false), false);
     }
 
     public function ringkasanPerubahan()
@@ -1653,33 +1681,14 @@ class RoController extends Controller
 
     public function downloadRingkasanPerubahanPdf()
     {
-        $klasifikasiPendapatan = ['pendapatan' => ['prefix' => '4', 'label' => '4 - PENDAPATAN', 'color' => 'table-primary']];
-        $klasifikasiBelanja = ['belanja' => ['prefix' => '5', 'label' => '5 - BELANJA', 'color' => 'table-info']];
-        $klasifikasiPembiayaan = ['pembiayaan' => ['prefix' => '6', 'label' => '6 - PEMBIAYAAN', 'color' => 'table-success']];
+        $payload = $this->prepareRingkasanPayload(true);
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.rba-ringkasan-perubahan', $payload)
+            ->setPaper('a4', $payload['isAllBlud'] ? 'landscape' : 'portrait');
+        return $pdf->stream('Ringkasan_RBA_Perubahan_' . $payload['uptName'] . '_' . $payload['tahun'] . '.pdf');
+    }
 
-        $pendapatan = $this->getPendapatanData($klasifikasiPendapatan, true, true);
-        $belanja = $this->getRbaData($klasifikasiBelanja, true, true);
-        $pembiayaan = $this->getPembiayaanData($klasifikasiPembiayaan, true, true);
-        
-        $user = auth()->user();
-        $isPerencanaanOrSuperuser = $user->hasAnyRole(['Superuser', 'Perencanaan', 'Dinas', 'Dinas Kesehatan']) || $user->isDinasKesehatan();
-        $isAllBlud = $isPerencanaanOrSuperuser && (!request()->has('puskesmas') || request('puskesmas') == '');
-        $puskesmasList = $isPerencanaanOrSuperuser ? UnitBlud::orderBy('nama')->get() : collect();
-        [$agregatRingkasan, $totalAgregatRingkasan] = $this->buildRingkasanAgregat($pendapatan, $belanja, $pembiayaan, $puskesmasList, $isAllBlud);
-
-        $uptName = $user->upt;
-        if ($isPerencanaanOrSuperuser && request()->has('puskesmas') && request('puskesmas') != '') {
-            $uptName = request('puskesmas');
-        } elseif ($isAllBlud) {
-            $uptName = 'Seluruh BLUD Kota Sukabumi';
-        }
-        $penandatangan = \App\Models\UnitBlud::query()->whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $uptName))])->first();
-        
-        $tahun = TahunRba::selected();
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.rba-ringkasan-perubahan', compact(
-            'pendapatan', 'belanja', 'pembiayaan', 'user', 'uptName', 'penandatangan', 'tahun',
-            'isAllBlud', 'agregatRingkasan', 'totalAgregatRingkasan'
-        ))->setPaper('a4', $isAllBlud ? 'landscape' : 'portrait');
-        return $pdf->stream('Ringkasan_RBA_Perubahan_'.$uptName.'_'.$tahun.'.pdf');
+    public function downloadRingkasanPerubahanExcel(RbaExcelExporter $exporter)
+    {
+        return $exporter->downloadRingkasan($this->prepareRingkasanPayload(true), true);
     }
 }

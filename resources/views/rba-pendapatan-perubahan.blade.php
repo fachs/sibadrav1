@@ -57,6 +57,7 @@
                     @endforeach
                 @endif
                 <a href="{{ route('rba-perubahan.pendapatan.pdf', ['puskesmas' => $canFilter ? request('puskesmas') : null, 'tahun' => request('tahun')]) }}" class="btn btn-success"><i class="ri-file-pdf-2-line" aria-hidden="true"></i> Unduh PDF</a>
+                <a href="{{ route('rba-perubahan.pendapatan.excel', ['puskesmas' => $canFilter ? request('puskesmas') : null, 'tahun' => request('tahun')]) }}" class="btn btn-outline-success"><i class="ri-file-excel-2-line" aria-hidden="true"></i> Unduh Excel</a>
             </div>
         </div>
         @if($isAllBlud)

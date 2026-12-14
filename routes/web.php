@@ -109,12 +109,14 @@ Route::middleware(['auth', \App\Http\Middleware\GunakanTahunAnggaran::class])->g
     Route::delete('/rba/pembiayaan/{id}', [RoController::class, 'destroyPembiayaan'])->name('rba.pembiayaan.destroy');
     Route::get('/rba/ringkasan', [RoController::class, 'ringkasan'])->name('rba.ringkasan');
     Route::get('/rba/ringkasan/pdf', [RoController::class, 'downloadRingkasanPdf'])->name('rba.ringkasan.pdf');
+    Route::get('/rba/ringkasan/excel', [RoController::class, 'downloadRingkasanExcel'])->name('rba.ringkasan.excel');
     Route::get('/rba-pergeseran', [RbaPergeseranController::class, 'index'])->name('rba-pergeseran.index');
     Route::patch('/rba-pergeseran/{id}/zero-out', [RbaPergeseranController::class, 'zeroOut'])->name('rba-pergeseran.zero-out');
     Route::post('/rba-pergeseran', [RbaPergeseranController::class, 'store'])->name('rba-pergeseran.store');
     Route::get('/rba-perubahan', [RbaPerubahanController::class, 'index'])->name('rba-perubahan.index');
     Route::get('/rba-perubahan/pendapatan', [RoController::class, 'pendapatanPerubahan'])->name('rba-perubahan.pendapatan');
     Route::get('/rba-perubahan/pendapatan/pdf', [RoController::class, 'downloadPendapatanPerubahanPdf'])->name('rba-perubahan.pendapatan.pdf');
+    Route::get('/rba-perubahan/pendapatan/excel', [RoController::class, 'downloadPendapatanPerubahanExcel'])->name('rba-perubahan.pendapatan.excel');
     Route::get('/rba-perubahan/pendapatan/pergeseran-lintas-akun/create', [RencanaPendapatanPerubahanController::class, 'createShift'])->name('rba-perubahan.pendapatan.pergeseran-lintas-akun.create');
     Route::post('/rba-perubahan/pendapatan/pergeseran-lintas-akun', [RencanaPendapatanPerubahanController::class, 'storeShift'])->name('rba-perubahan.pendapatan.pergeseran-lintas-akun');
     Route::patch('/rba-perubahan/pendapatan/verifikasi-semua', [RencanaPendapatanPerubahanController::class, 'verifyAll'])->name('rba-perubahan.pendapatan.verifikasi-semua');
@@ -125,6 +127,7 @@ Route::middleware(['auth', \App\Http\Middleware\GunakanTahunAnggaran::class])->g
     Route::put('/rba-perubahan/pendapatan/{id}', [RencanaPendapatanPerubahanController::class, 'update'])->name('rba-perubahan.pendapatan.update');
     Route::get('/rba-perubahan/belanja', [RoController::class, 'belanjaPerubahan'])->name('rba-perubahan.belanja');
     Route::get('/rba-perubahan/belanja/pdf', [RoController::class, 'downloadBelanjaPerubahanPdf'])->name('rba-perubahan.belanja.pdf');
+    Route::get('/rba-perubahan/belanja/excel', [RoController::class, 'downloadBelanjaPerubahanExcel'])->name('rba-perubahan.belanja.excel');
     Route::get('/rba-perubahan/belanja/pergeseran-lintas-akun/create', [RoController::class, 'createPergeseranLintasAkun'])->name('rba-perubahan.belanja.pergeseran-lintas-akun.create');
     Route::post('/rba-perubahan/kinerja-kegiatan', [RoController::class, 'storeKinerjaKegiatanPerubahan'])->name('rba-perubahan.kinerja-kegiatan.store');
     Route::patch('/rba-perubahan/kinerja-kegiatan/{id}/verifikasi', [RoController::class, 'verifikasiKinerjaKegiatanPerubahan'])->name('rba-perubahan.kinerja-kegiatan.verifikasi');
@@ -138,6 +141,7 @@ Route::middleware(['auth', \App\Http\Middleware\GunakanTahunAnggaran::class])->g
     Route::put('/rba-perubahan/belanja/{id}', [RoController::class, 'updateBelanjaPerubahan'])->name('rba-perubahan.belanja.update');
     Route::get('/rba-perubahan/pembiayaan', [RoController::class, 'pembiayaanPerubahan'])->name('rba-perubahan.pembiayaan');
     Route::get('/rba-perubahan/pembiayaan/pdf', [RoController::class, 'downloadPembiayaanPerubahanPdf'])->name('rba-perubahan.pembiayaan.pdf');
+    Route::get('/rba-perubahan/pembiayaan/excel', [RoController::class, 'downloadPembiayaanPerubahanExcel'])->name('rba-perubahan.pembiayaan.excel');
     Route::patch('/rba-perubahan/pembiayaan/verifikasi-semua', [RoController::class, 'verifikasiSemuaPembiayaanPerubahan'])->name('rba-perubahan.pembiayaan.verifikasi-semua');
     Route::patch('/rba-perubahan/pembiayaan/tolak-semua', [RoController::class, 'tolakSemuaPembiayaanPerubahan'])->name('rba-perubahan.pembiayaan.tolak-semua');
     Route::patch('/rba-perubahan/pembiayaan/{id}/zero-out', [RoController::class, 'zeroOutPembiayaanPerubahan'])->name('rba-perubahan.pembiayaan.zero-out');
@@ -146,6 +150,7 @@ Route::middleware(['auth', \App\Http\Middleware\GunakanTahunAnggaran::class])->g
     Route::put('/rba-perubahan/pembiayaan/{id}', [RoController::class, 'updatePembiayaanPerubahan'])->name('rba-perubahan.pembiayaan.update');
     Route::get('/rba-perubahan/ringkasan', [RoController::class, 'ringkasanPerubahan'])->name('rba-perubahan.ringkasan');
     Route::get('/rba-perubahan/ringkasan/pdf', [RoController::class, 'downloadRingkasanPerubahanPdf'])->name('rba-perubahan.ringkasan.pdf');
+    Route::get('/rba-perubahan/ringkasan/excel', [RoController::class, 'downloadRingkasanPerubahanExcel'])->name('rba-perubahan.ringkasan.excel');
 
     Route::get('/buku-penerimaan-penyetoran', [CetakBukuController::class, 'index'])->name('buku-penerimaan-penyetoran.index');
     Route::get('/buku-penerimaan-penyetoran/pdf', [CetakBukuController::class, 'pdf'])->name('buku-penerimaan-penyetoran.pdf');
@@ -162,8 +167,11 @@ Route::middleware(['auth', \App\Http\Middleware\GunakanTahunAnggaran::class])->g
     Route::resource('pengembalian', PengembalianController::class);
     Route::get('/rincian-objek/pdf', [RenbutController::class, 'downloadPdf'])->name('rincian.pdf');
     Route::get('/rba/pdf', [RoController::class, 'downloadPdf'])->name('rba.pdf');
+    Route::get('/rba/excel', [RoController::class, 'downloadExcel'])->name('rba.excel');
     Route::get('/rba/pendapatan/pdf', [RoController::class, 'downloadPendapatanPdf'])->name('rba.pendapatan.pdf');
+    Route::get('/rba/pendapatan/excel', [RoController::class, 'downloadPendapatanExcel'])->name('rba.pendapatan.excel');
     Route::get('/rba/pembiayaan/pdf', [RoController::class, 'downloadPembiayaanPdf'])->name('rba.pembiayaan.pdf');
+    Route::get('/rba/pembiayaan/excel', [RoController::class, 'downloadPembiayaanExcel'])->name('rba.pembiayaan.excel');
 
     Route::resource('penerimaan', PenerimaanController::class);
     Route::get('/penerimaan/{uuid}/transaksi', [\App\Http\Controllers\TransaksiPenerimaanController::class, 'show'])->whereUuid('uuid')->name('penerimaan.transaksi');

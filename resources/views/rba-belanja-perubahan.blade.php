@@ -81,6 +81,9 @@
                                     <a href="{{ route('rba-perubahan.belanja.pdf', ['puskesmas' => request('puskesmas'), 'tahun' => request('tahun')]) }}" class="btn btn-success">
                                         <i class="ri-file-pdf-2-line"></i> Unduh PDF
                                     </a>
+                                    <a href="{{ route('rba-perubahan.belanja.excel', ['puskesmas' => request('puskesmas'), 'tahun' => request('tahun')]) }}" class="btn btn-outline-success">
+                                        <i class="ri-file-excel-2-line" aria-hidden="true"></i> Unduh Excel
+                                    </a>
                                 </div>
                             </div>
 

@@ -167,7 +167,10 @@
                     @if(request()->filled('puskesmas'))<a href="{{ route('rba-perubahan.ringkasan', ['tahun' => $tahun]) }}" class="btn btn-sm btn-outline-secondary" title="Kembali ke rekap agregat seluruh BLUD"><i class="ri-refresh-line me-1"></i>Semua BLUD</a>@endif
                 </form>
             @endif
-            <div class="rba-toolbar-actions"><a href="{{ route('rba-perubahan.ringkasan.pdf', ['tahun' => $tahun, 'puskesmas' => request('puskesmas')]) }}" class="btn btn-success"><i class="ri-file-pdf-2-line" aria-hidden="true"></i> Unduh PDF</a></div>
+            <div class="rba-toolbar-actions d-flex flex-wrap gap-2">
+                <a href="{{ route('rba-perubahan.ringkasan.pdf', ['tahun' => $tahun, 'puskesmas' => request('puskesmas')]) }}" class="btn btn-success"><i class="ri-file-pdf-2-line" aria-hidden="true"></i> Unduh PDF</a>
+                <a href="{{ route('rba-perubahan.ringkasan.excel', ['tahun' => $tahun, 'puskesmas' => request('puskesmas')]) }}" class="btn btn-outline-success"><i class="ri-file-excel-2-line" aria-hidden="true"></i> Unduh Excel</a>
+            </div>
         </div>
 
         @if($isAllBlud)

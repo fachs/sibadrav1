@@ -36,6 +36,7 @@
             @endforeach
         @endif
         <a href="{{ route($routePrefix.'.pdf', $pembiayaanFilters) }}" class="btn btn-success"><i class="ri-file-pdf-2-line"></i> Unduh PDF</a>
+        <a href="{{ route($routePrefix.'.excel', $pembiayaanFilters) }}" class="btn btn-outline-success"><i class="ri-file-excel-2-line" aria-hidden="true"></i> Unduh Excel</a>
     </div>
 </div>
 @if(session('success'))<div class="alert alert-success" role="alert">{{ session('success') }}</div>@endif

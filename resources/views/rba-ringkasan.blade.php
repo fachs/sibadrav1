@@ -153,8 +153,9 @@
                     @endif
                 </form>
             @endif
-            <div class="rba-toolbar-actions">
+            <div class="rba-toolbar-actions d-flex flex-wrap gap-2">
                 <a href="{{ route('rba.ringkasan.pdf', ['tahun' => $tahun, 'puskesmas' => request('puskesmas')]) }}" class="btn btn-success"><i class="ri-file-pdf-2-line" aria-hidden="true"></i> Unduh PDF</a>
+                <a href="{{ route('rba.ringkasan.excel', ['tahun' => $tahun, 'puskesmas' => request('puskesmas')]) }}" class="btn btn-outline-success"><i class="ri-file-excel-2-line" aria-hidden="true"></i> Unduh Excel</a>
             </div>
         </div>
 
