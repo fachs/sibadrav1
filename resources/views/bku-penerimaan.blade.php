@@ -3,8 +3,6 @@
 @section('content')
 @php
     \Carbon\Carbon::setLocale('id');
-    $periodeText = $selectedPeriode ?: 'Semua Periode';
-    $unitText = $selectedUnitBludName ?: 'Semua Unit BLUD';
 @endphp
 
 <div class="row g-3 mb-3">
@@ -99,29 +97,6 @@
 
 <div class="card">
     <div class="card-body">
-        <div class="text-center mb-4">
-            <h5 class="fw-bold mb-1">DINAS KESEHATAN KOTA SUKABUMI</h5>
-            <h5 class="fw-bold mb-1">BUKU KAS UMUM PENERIMAAN &amp; PENYETORAN</h5>
-            <h6 class="fw-bold text-muted mb-0">TAHUN ANGGARAN {{ $tahun }}</h6>
-        </div>
-
-        <div class="row mb-3">
-            <div class="col-md-6">
-                <table class="table table-borderless table-sm mb-0" style="width: auto;">
-                    <tr>
-                        <td class="ps-0 fw-semibold" style="width: 120px;">Unit BLUD</td>
-                        <td style="width: 16px;">:</td>
-                        <td class="fw-semibold">{{ $unitText }}</td>
-                    </tr>
-                    <tr>
-                        <td class="ps-0 fw-semibold">Periode</td>
-                        <td>:</td>
-                        <td class="fw-semibold">{{ strtoupper($periodeText) }}</td>
-                    </tr>
-                </table>
-            </div>
-        </div>
-
         <div class="table-responsive">
             <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 0.875rem;">
                 <thead class="table-light text-center align-middle">
