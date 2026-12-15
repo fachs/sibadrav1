@@ -26,6 +26,12 @@ class JenisPelayananPendapatan extends Model
         'Tim Program Layanan Laboratorium Kesehatan Masyarakat',
     ];
 
+    public const UNIT_PELAYANAN_RSUD = [
+        'Seksi Pelayanan Medik',
+        'Seksi Penunjang, Mutu dan Humas',
+        'Subbagian Tata Usaha',
+    ];
+
     public const UNIT_PELAYANAN = [
         'Klaster 1',
         'Klaster 2',
@@ -39,12 +45,19 @@ class JenisPelayananPendapatan extends Model
         'Tim Penguatan SDM & Kemitraan',
         'Tim Surveilans Faktor Resiko Kesehatan & Kejadian Luar biasa',
         'Tim Program Layanan Laboratorium Kesehatan Masyarakat',
+        'Seksi Pelayanan Medik',
+        'Seksi Penunjang, Mutu dan Humas',
+        'Subbagian Tata Usaha',
     ];
 
     public static function unitsFor(?string $upt): array
     {
-        if (trim((string) $upt) === 'Labkes Kota Sukabumi') {
+        $normalized = trim((string) $upt);
+        if ($normalized === 'Labkes Kota Sukabumi') {
             return self::UNIT_PELAYANAN_LABKES;
+        }
+        if (strcasecmp($normalized, 'RSUD Al-Mulk') === 0) {
+            return self::UNIT_PELAYANAN_RSUD;
         }
 
         return self::UNIT_PELAYANAN_PUSKESMAS;

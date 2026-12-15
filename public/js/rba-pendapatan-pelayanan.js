@@ -86,8 +86,17 @@
         'Tim Program Layanan Laboratorium Kesehatan Masyarakat',
     ];
 
+    const RSUD_UNITS = [
+        'Seksi Pelayanan Medik',
+        'Seksi Penunjang, Mutu dan Humas',
+        'Subbagian Tata Usaha',
+    ];
+
     function getUnitsFor(upt) {
-        return String(upt || '').trim() === 'Labkes Kota Sukabumi' ? LABKES_UNITS : PUSKESMAS_UNITS;
+        const normalized = String(upt || '').trim();
+        if (normalized === 'Labkes Kota Sukabumi') return LABKES_UNITS;
+        if (normalized.toLowerCase() === 'rsud al-mulk') return RSUD_UNITS;
+        return PUSKESMAS_UNITS;
     }
 
     function updateUnitOptions(select, upt, selectedValue) {
