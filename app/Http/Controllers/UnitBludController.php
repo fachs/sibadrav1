@@ -38,7 +38,7 @@ class UnitBludController extends Controller
 
         UnitBlud::create($validated);
 
-        return redirect()->route('data-blud.index')->with('success', 'UPTD berhasil ditambahkan.');
+        return redirect()->route('data-uptd.index')->with('success', 'UPTD berhasil ditambahkan.');
     }
 
     public function update(Request $request, $id)
@@ -60,7 +60,7 @@ class UnitBludController extends Controller
         $unitBlud->update($validated);
 
         return redirect()
-            ->route('data-blud.index')
+            ->route('data-uptd.index')
             ->with('success', 'UPTD berhasil diupdate.');
     }
 
@@ -73,7 +73,7 @@ class UnitBludController extends Controller
         $unitBlud->delete();
 
         return redirect()
-            ->route('data-blud.index')
+            ->route('data-uptd.index')
             ->with('success', 'UPTD berhasil dihapus.');
     }
 
