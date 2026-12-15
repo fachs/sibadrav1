@@ -47,16 +47,18 @@
 
                                         <div class="col-md-6">
                                             <div class="mb-3">
-                                                <label class="form-label">Nama Unit</label>
                                                 @php
-                                                    $isLabkes = trim((string) auth()->user()->upt) === 'Labkes Kota Sukabumi';
+                                                    $uptName = trim((string) auth()->user()->upt);
+                                                    $isLabkes = $uptName === 'Labkes Kota Sukabumi';
+                                                    $isRsudAlMulk = strcasecmp($uptName, 'RSUD Al-Mulk') === 0;
                                                     $selectedNamaUnit = old('nama_unit');
                                                 @endphp
+                                                <label class="form-label">{{ $isRsudAlMulk ? 'Nama Seksi' : 'Nama Unit' }}</label>
                                                 
                                                 <select
                                                     class="form-control @error('nama_unit', 'createRenbut') is-invalid @enderror"
                                                     name="nama_unit" required>
-                                                    <option value="">-- Pilih Unit --</option>
+                                                    <option value="">{{ $isRsudAlMulk ? '-- Pilih Seksi --' : '-- Pilih Unit --' }}</option>
                                                 
                                                     @if ($isLabkes)
                                                         <option value="Manajemen" {{ $selectedNamaUnit === 'Manajemen' ? 'selected' : '' }}>Manajemen</option>
@@ -66,6 +68,10 @@
                                                         <option value="Tim Penguatan SDM & Kemitraan" {{ $selectedNamaUnit === 'Tim Penguatan SDM & Kemitraan' ? 'selected' : '' }}>Tim Penguatan SDM & Kemitraan</option>
                                                         <option value="Tim Surveilans Faktor Resiko Kesehatan & Kejadian Luar biasa" {{ $selectedNamaUnit === 'Tim Surveilans Faktor Resiko Kesehatan & Kejadian Luar biasa' ? 'selected' : '' }}>Tim Surveilans Faktor Resiko Kesehatan & Kejadian Luar biasa</option>
                                                         <option value="Tim Program Layanan Laboratorium Kesehatan Masyarakat" {{ $selectedNamaUnit === 'Tim Program Layanan Laboratorium Kesehatan Masyarakat' ? 'selected' : '' }}>Tim Program Layanan Laboratorium Kesehatan Masyarakat</option>
+                                                    @elseif ($isRsudAlMulk)
+                                                        <option value="Seksi Pelayanan Medik" {{ $selectedNamaUnit === 'Seksi Pelayanan Medik' ? 'selected' : '' }}>Seksi Pelayanan Medik</option>
+                                                        <option value="Seksi Penunjang, Mutu &amp; Humas" {{ $selectedNamaUnit === 'Seksi Penunjang, Mutu & Humas' ? 'selected' : '' }}>Seksi Penunjang, Mutu &amp; Humas</option>
+                                                        <option value="Subbagian Tata Usaha" {{ $selectedNamaUnit === 'Subbagian Tata Usaha' ? 'selected' : '' }}>Subbagian Tata Usaha</option>
                                                     @else
                                                         <option value="Klaster 1" {{ $selectedNamaUnit === 'Klaster 1' ? 'selected' : '' }}>Klaster 1 - Manajemen</option>
                                                         <option value="Klaster 2" {{ $selectedNamaUnit === 'Klaster 2' ? 'selected' : '' }}>Klaster 2 - Ibu dan Anak</option>
@@ -316,7 +322,7 @@
                                     <th scope="col" class="col-sumber-dana">Sumber Dana</th>
                                     <th scope="col" class="col-nama-barang">Nama Barang/Jasa</th>
                                 @endif
-                                <th scope="col">Nama Unit</th>
+                                <th scope="col">{{ $isRsudAlMulk ? 'Nama Seksi' : 'Nama Unit' }}</th>
                                 <th scope="col">Spesifikasi</th>
                                 <th scope="col" class="text-end">Jumlah</th>
                                 <th scope="col" class="text-end">Harga Satuan (Rp)</th>
