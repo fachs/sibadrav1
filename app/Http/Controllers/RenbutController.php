@@ -393,6 +393,7 @@ class RenbutController extends Controller
 
         $renbut = RencanaKebutuhan::where('tahun_anggaran', \App\Support\TahunRba::selected())->findOrFail($id);
         $renbut->update($request->only([
+                'nama_unit',
                 'uraian',
                 'jumlah',
                 'satuan',

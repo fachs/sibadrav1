@@ -476,7 +476,6 @@
                 <div class="modal-body">
                     <input type="hidden" name="id" id="edit-id">
                     <input type="hidden" name="nama_blud" id="edit-nama_blud">
-                    <input type="hidden" name="nama_unit" id="edit-nama_unit">
                     <input type="hidden" name="tahun_anggaran" id="edit-tahun_anggaran">
                     <input type="hidden" name="program" id="edit-program">
                     <input type="hidden" name="kegiatan" id="edit-kegiatan">
@@ -484,6 +483,11 @@
                     <input type="hidden" name="ruang" id="edit-ruang">
                     <input type="hidden" name="spesifikasi" id="edit-spesifikasi">
                     <input type="hidden" name="sumber_dana" id="edit-sumber_dana">
+
+                    <div class="mb-3">
+                        <label id="edit-nama_unit-label" for="edit-nama_unit">{{ $isRsudAlMulk ? 'Nama Seksi' : ($isLabkes ? 'Nama Unit' : 'Nama Unit / Klaster') }}</label>
+                        <select name="nama_unit" id="edit-nama_unit" class="form-select" required></select>
+                    </div>
 
                     <div class="mb-3">
                         <label>Uraian</label>
@@ -848,6 +852,81 @@
                 }
             });
 
+            const fallbackEditUpt = @json(trim((string) auth()->user()->upt));
+            const editUnitConfigs = {
+                almulk: {
+                    label: 'Nama Seksi',
+                    placeholder: '-- Pilih Seksi --',
+                    options: [
+                        ['Seksi Pelayanan Medik', 'Seksi Pelayanan Medik'],
+                        ['Seksi Penunjang, Mutu & Humas', 'Seksi Penunjang, Mutu & Humas'],
+                        ['Subbagian Tata Usaha', 'Subbagian Tata Usaha'],
+                    ],
+                },
+                labkes: {
+                    label: 'Nama Unit',
+                    placeholder: '-- Pilih Unit --',
+                    options: [
+                        ['Manajemen', 'Manajemen'],
+                        ['Tim Kerja Mutu', 'Tim Kerja Mutu'],
+                        ['Tim Program Layanan Laboratorium Klinik', 'Tim Program Layanan Laboratorium Klinik'],
+                        ['Tim Program Biomolekuler', 'Tim Program Biomolekuler'],
+                        ['Tim Penguatan SDM & Kemitraan', 'Tim Penguatan SDM & Kemitraan'],
+                        ['Tim Surveilans Faktor Resiko Kesehatan & Kejadian Luar biasa', 'Tim Surveilans Faktor Resiko Kesehatan & Kejadian Luar biasa'],
+                        ['Tim Program Layanan Laboratorium Kesehatan Masyarakat', 'Tim Program Layanan Laboratorium Kesehatan Masyarakat'],
+                    ],
+                },
+                puskesmas: {
+                    label: 'Nama Unit / Klaster',
+                    placeholder: '-- Pilih Unit --',
+                    options: [
+                        ['Klaster 1', 'Klaster 1 - Manajemen'],
+                        ['Klaster 2', 'Klaster 2 - Ibu dan Anak'],
+                        ['Klaster 3', 'Klaster 3 - Usia Dewasa & Lanjut Usia'],
+                        ['Klaster 4', 'Klaster 4 - Penanggulangan Penyakit Menular'],
+                        ['Lintas Klaster', 'Lintas Klaster'],
+                    ],
+                },
+            };
+
+            function populateEditNamaUnit(namaBlud, selectedUnit) {
+                const select = document.getElementById('edit-nama_unit');
+                const labelEl = document.getElementById('edit-nama_unit-label');
+                if (!select) return;
+
+                const upt = String(namaBlud || fallbackEditUpt || '').trim();
+                const config = upt.toLowerCase() === 'rsud al-mulk'
+                    ? editUnitConfigs.almulk
+                    : (upt === 'Labkes Kota Sukabumi' ? editUnitConfigs.labkes : editUnitConfigs.puskesmas);
+
+                if (labelEl) labelEl.textContent = config.label;
+                select.replaceChildren();
+
+                const placeholderOpt = document.createElement('option');
+                placeholderOpt.value = '';
+                placeholderOpt.textContent = config.placeholder;
+                select.appendChild(placeholderOpt);
+
+                const values = new Set();
+                config.options.forEach(([value, text]) => {
+                    const opt = document.createElement('option');
+                    opt.value = value;
+                    opt.textContent = text;
+                    select.appendChild(opt);
+                    values.add(value);
+                });
+
+                const selected = String(selectedUnit || '').trim();
+                if (selected !== '' && !values.has(selected)) {
+                    const customOpt = document.createElement('option');
+                    customOpt.value = selected;
+                    customOpt.textContent = selected;
+                    select.appendChild(customOpt);
+                }
+
+                select.value = selected;
+            }
+
             document.addEventListener('click', function (e) {
                 const btn = e.target.closest('.btn-edit');
                 if (!btn || btn.classList.contains('disabled')) return;
@@ -869,8 +948,9 @@
                 
                 document.getElementById('edit-keterangan').value = btn.getAttribute('data-keterangan') || '';
         
-                document.getElementById('edit-nama_blud').value = btn.getAttribute('data-nama_blud') || '';
-                document.getElementById('edit-nama_unit').value = btn.getAttribute('data-nama_unit') || '';
+                const namaBlud = btn.getAttribute('data-nama_blud') || '';
+                document.getElementById('edit-nama_blud').value = namaBlud;
+                populateEditNamaUnit(namaBlud, btn.getAttribute('data-nama_unit') || '');
                 document.getElementById('edit-tahun_anggaran').value = btn.getAttribute('data-tahun_anggaran') || '';
                 document.getElementById('edit-program').value = btn.getAttribute('data-program') || '';
                 document.getElementById('edit-kegiatan').value = btn.getAttribute('data-kegiatan') || '';
