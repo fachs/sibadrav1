@@ -11,8 +11,15 @@ use Illuminate\Validation\ValidationException;
 
 class PendapatanPelayananValidator
 {
-    public function __construct(private ReferensiPendapatan $referensi)
+    public function __construct(
+        private ReferensiPendapatan $referensi,
+        private ?ReferensiPendapatanRsud $referensiRsud = null
+    ) {
+    }
+
+    private function rsudCatalog(): ReferensiPendapatanRsud
     {
+        return $this->referensiRsud ??= app(ReferensiPendapatanRsud::class);
     }
 
     public function validate(Request $request, ?RencanaPendapatan $pendapatan = null, bool $perubahan = false, bool $pergeseran = false): array
@@ -71,10 +78,16 @@ class PendapatanPelayananValidator
             } else {
                 $pelayanan['uraian'] = trim((string) ($pelayanan['uraian'] ?? ''));
                 if ($pelayanan['uraian'] !== '') {
-                    $referensi = $this->referensi->pelayanan($data['kode_rek'], $pelayanan['uraian']);
+                    $isRsud = ReferensiPendapatanRsud::isRsud($blud);
+                    $referensi = $isRsud
+                        ? ($this->rsudCatalog()->find($pelayanan['unit_pelayanan'] ?? null, $pelayanan['uraian'])
+                            ?? $this->referensi->pelayanan($data['kode_rek'], $pelayanan['uraian']))
+                        : $this->referensi->pelayanan($data['kode_rek'], $pelayanan['uraian']);
                     if (!$referensi) {
                         throw ValidationException::withMessages([
-                            'jenis_pelayanan.'.$index.'.uraian' => 'Pilih jenis pelayanan yang sesuai dengan kode rekening terpilih.',
+                            'jenis_pelayanan.'.$index.'.uraian' => $isRsud
+                                ? 'Pilih jenis pelayanan yang sesuai dengan unit pelayanan RSUD Al-Mulk atau isi melalui Uraian Manual.'
+                                : 'Pilih jenis pelayanan yang sesuai dengan kode rekening terpilih.',
                         ]);
                     }
                 }

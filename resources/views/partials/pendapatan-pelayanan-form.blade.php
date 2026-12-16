@@ -87,3 +87,6 @@
     @include('partials.pendapatan-pelayanan-row', ['index' => '__INDEX__', 'row' => [], 'currentUpt' => $currentUpt])
 </template>
 <script type="application/json" id="referensi-pendapatan">@json($referensiRekening)</script>
+@if($isSuperuser || \App\Support\ReferensiPendapatanRsud::isRsud($currentUpt))
+<script type="application/json" id="referensi-pendapatan-rsud">@json(app(\App\Support\ReferensiPendapatanRsud::class)->units())</script>
+@endif

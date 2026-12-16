@@ -64,8 +64,10 @@
     const display = document.getElementById('pendapatan-total');
     const status = document.getElementById('pendapatan-status');
     const catalog = JSON.parse(document.getElementById('referensi-pendapatan')?.textContent || '[]');
+    const rsudCatalog = JSON.parse(document.getElementById('referensi-pendapatan-rsud')?.textContent || '{}');
     const codeSelect = document.getElementById('kode-rek');
     const descriptionSelect = document.getElementById('uraian-rekening');
+    let activeEditorUpt = null;
     const format = value => Number(value).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
     const trimTrailingZeros = value => {
         const s = String(value ?? '');
@@ -116,6 +118,7 @@
             customOpt.selected = true;
             select.appendChild(customOpt);
         }
+        select.value = val;
     }
 
     function option(value, text) {
@@ -134,16 +137,248 @@
         if (!select) return;
         select.required = false;
     }
+    function getActiveUpt() {
+        if (activeEditorUpt !== null) return activeEditorUpt;
+        const bludVal = document.getElementById('nama-blud')?.value;
+        return String(bludVal || form.dataset.currentUpt || form.dataset.userUpt || '').trim();
+    }
+    function isRsudMode(uptOverride) {
+        const upt = String(uptOverride ?? getActiveUpt()).trim().toLowerCase();
+        return upt === 'rsud al-mulk' && Object.keys(rsudCatalog).length > 0;
+    }
+    function findRsudService(unitPelayanan, description) {
+        if (!description) return null;
+        const unitKey = String(unitPelayanan || '').trim();
+        const unitEntries = unitKey && rsudCatalog[unitKey]
+            ? [[unitKey, rsudCatalog[unitKey]]]
+            : Object.entries(rsudCatalog);
+        for (const [unitName, unitData] of unitEntries) {
+            for (const item of unitData.items || []) {
+                if (item[2] === description) {
+                    return {
+                        unit_pelayanan: unitName,
+                        katIdx: item[0],
+                        subIdx: item[1],
+                        uraian: item[2],
+                        harga_satuan: item[3],
+                    };
+                }
+            }
+        }
+        return null;
+    }
+    function isManualMode(row) {
+        return Boolean(row?.querySelector?.('.manual-uraian-toggle')?.checked);
+    }
+    function syncRsudPanel(row, uptOverride) {
+        const panel = row.querySelector('.rsud-filter-panel');
+        if (panel) panel.hidden = !isRsudMode(uptOverride) || isManualMode(row);
+    }
+    function syncManualMode(row, uptOverride) {
+        const toggle = row.querySelector('.manual-uraian-toggle');
+        const selectWrap = row.querySelector('.uraian-select-wrap');
+        const manualWrap = row.querySelector('.uraian-manual-wrap');
+        const select = row.querySelector('.pelayanan-select');
+        const manualInput = row.querySelector('.pelayanan-manual-input');
+        const manual = Boolean(toggle?.checked);
+
+        if (toggle) toggle.setAttribute('aria-expanded', String(manual));
+        if (selectWrap) selectWrap.hidden = manual;
+        if (manualWrap) manualWrap.hidden = !manual;
+        if (manualInput) manualInput.disabled = !manual;
+        if (select) {
+            if (manual) {
+                select.disabled = true;
+            } else {
+                const hasContext = isRsudMode(uptOverride)
+                    ? Boolean(rsudCatalog[row.querySelector('.unit-pelayanan-select')?.value || ''])
+                    : Boolean(codeSelect && catalog.find(account => account.kode_rek === codeSelect.value));
+                select.disabled = !hasContext;
+            }
+        }
+        syncRsudPanel(row, uptOverride);
+        syncUraianRequired(row);
+    }
+    function populateRsudSubCategories(row, unitData, preserveSub = true) {
+        const katSelect = row.querySelector('.rsud-kategori-select');
+        const subSelect = row.querySelector('.rsud-subkategori-select');
+        if (!katSelect || !subSelect || !unitData) return;
+
+        const prevSub = preserveSub ? subSelect.value : '';
+        const katVal = katSelect.value;
+        const allowedSubIndexes = new Set();
+        (unitData.items || []).forEach(item => {
+            if (katVal === '' || String(item[0]) === katVal) {
+                allowedSubIndexes.add(item[1]);
+            }
+        });
+
+        const subOptions = [option('', 'Semua Sub Kategori')];
+        (unitData.sub_categories || []).forEach((label, idx) => {
+            if (allowedSubIndexes.has(idx)) {
+                subOptions.push(option(String(idx), label));
+            }
+        });
+        subSelect.replaceChildren(...subOptions);
+        subSelect.disabled = allowedSubIndexes.size === 0;
+        subSelect.value = prevSub !== '' && allowedSubIndexes.has(Number(prevSub)) ? prevSub : '';
+    }
+    function populateRsudFilters(row, unitData, matchedItem = null, forceReset = false) {
+        const katSelect = row.querySelector('.rsud-kategori-select');
+        const subSelect = row.querySelector('.rsud-subkategori-select');
+        const searchInput = row.querySelector('.rsud-search-input');
+        if (!katSelect || !subSelect) return;
+
+        if (!unitData) {
+            katSelect.replaceChildren(option('', 'Semua Kategori'));
+            subSelect.replaceChildren(option('', 'Semua Sub Kategori'));
+            katSelect.disabled = true;
+            subSelect.disabled = true;
+            if (searchInput) searchInput.value = '';
+            return;
+        }
+
+        const prevKat = forceReset ? '' : katSelect.value;
+        katSelect.replaceChildren(
+            option('', 'Semua Kategori'),
+            ...(unitData.categories || []).map((label, idx) => option(String(idx), label))
+        );
+        katSelect.disabled = false;
+
+        if (matchedItem && (forceReset || prevKat === '')) {
+            katSelect.value = String(matchedItem.katIdx);
+            populateRsudSubCategories(row, unitData, false);
+            subSelect.value = String(matchedItem.subIdx);
+            if (searchInput && forceReset) searchInput.value = '';
+        } else {
+            katSelect.value = prevKat;
+            populateRsudSubCategories(row, unitData, !forceReset);
+            if (searchInput && forceReset) searchInput.value = '';
+        }
+    }
     function updateServicePrice(row) {
-        if (!codeSelect || !catalog.length) return;
-        if (row.querySelector('.pelayanan-manual-input')?.value.trim()) return;
-        const service = referenceService(catalog, codeSelect.value, row.querySelector('.pelayanan-select').value);
-        const price = service?.harga_satuan ?? '';
+        if (isManualMode(row) || row.querySelector('.pelayanan-manual-input')?.value.trim()) return;
+        let price = '';
+        if (isRsudMode()) {
+            const unitName = row.querySelector('.unit-pelayanan-select')?.value || '';
+            const service = findRsudService(unitName, row.querySelector('.pelayanan-select').value);
+            price = service?.harga_satuan ?? '';
+        } else {
+            if (!codeSelect || !catalog.length) return;
+            const service = referenceService(catalog, codeSelect.value, row.querySelector('.pelayanan-select').value);
+            price = service?.harga_satuan ?? '';
+        }
         row.querySelector('.harga-value').value = String(price);
         row.querySelector('.harga-view').value = toInputMoney(price);
         syncPrice(row);
     }
+    function populateRsudServices(row, selected, preservePrice = false, syncFilters = false) {
+        const savedPrice = row.querySelector('.harga-value').value;
+        const unitName = row.querySelector('.unit-pelayanan-select')?.value || '';
+        const unitData = rsudCatalog[unitName] || null;
+        const select = row.querySelector('.pelayanan-select');
+        const manualInput = row.querySelector('.pelayanan-manual-input');
+        const infoEl = row.querySelector('.rsud-match-info');
+        const matchedItem = findRsudService(unitName, selected);
+
+        if (syncFilters) {
+            populateRsudFilters(row, unitData, matchedItem, false);
+        }
+
+        if (!unitData) {
+            select.replaceChildren(option('', 'Pilih Unit Pelayanan terlebih dahulu'));
+            select.disabled = true;
+            if (infoEl) infoEl.textContent = 'Pilih Unit Pelayanan RSUD Al-Mulk untuk memuat daftar layanan.';
+            const manualToggle = row.querySelector('.manual-uraian-toggle');
+            if (selected && manualInput) {
+                manualInput.value = selected;
+                if (manualToggle) manualToggle.checked = true;
+            }
+            select.value = '';
+            syncManualMode(row);
+            if ((isManualMode(row) || manualInput?.value.trim()) && savedPrice !== '') {
+                row.querySelector('.harga-view').value = toInputMoney(savedPrice);
+                syncPrice(row);
+            }
+            return;
+        }
+
+        const katVal = row.querySelector('.rsud-kategori-select')?.value ?? '';
+        const subVal = row.querySelector('.rsud-subkategori-select')?.value ?? '';
+        const query = (row.querySelector('.rsud-search-input')?.value || '').trim().toLowerCase();
+        const categories = unitData.categories || [];
+        const subCategories = unitData.sub_categories || [];
+
+        const filtered = (unitData.items || []).filter(item => {
+            if (katVal !== '' && String(item[0]) !== katVal) return false;
+            if (subVal !== '' && String(item[1]) !== subVal) return false;
+            if (query !== '') {
+                const haystack = (
+                    item[2] + ' ' +
+                    (categories[item[0]] || '') + ' ' +
+                    (subCategories[item[1]] || '') + ' ' +
+                    String(item[3] ?? '')
+                ).toLowerCase();
+                if (!haystack.includes(query)) return false;
+            }
+            return true;
+        });
+
+        const MAX_RENDER = 250;
+        const rendered = filtered.slice(0, MAX_RENDER);
+        if (matchedItem && !rendered.some(item => item[2] === matchedItem.uraian)) {
+            const rawMatch = (unitData.items || []).find(item => item[2] === matchedItem.uraian);
+            if (rawMatch) rendered.unshift(rawMatch);
+        }
+
+        const options = [option('', filtered.length ? 'Pilih Jenis Pelayanan' : 'Tidak ada layanan yang cocok')];
+        rendered.forEach(item => {
+            const label = item[2] + ' — Rp ' + format(item[3] ?? 0);
+            options.push(option(item[2], label));
+        });
+        if (filtered.length > MAX_RENDER) {
+            const hint = option('', `... ${filtered.length - MAX_RENDER} layanan lainnya (persempit Kategori atau Cari)`);
+            hint.disabled = true;
+            options.push(hint);
+        }
+
+        select.replaceChildren(...options);
+        select.disabled = false;
+
+        if (infoEl) {
+            infoEl.textContent = filtered.length > MAX_RENDER
+                ? `Menampilkan ${MAX_RENDER} dari ${filtered.length} layanan pada ${unitName}. Pilih Kategori/Sub Kategori atau ketik pencarian untuk mempersempit.`
+                : `Menampilkan ${filtered.length} layanan (${unitName}).`;
+        }
+
+        const manualToggle = row.querySelector('.manual-uraian-toggle');
+        const isKnownService = Boolean(selected && matchedItem);
+        if (selected && !isKnownService && manualInput) {
+            manualInput.value = selected;
+            if (manualToggle) manualToggle.checked = true;
+        }
+        select.value = isKnownService ? selected : '';
+        syncManualMode(row);
+
+        if (isManualMode(row) || manualInput?.value.trim()) {
+            if (savedPrice !== '') {
+                row.querySelector('.harga-view').value = toInputMoney(savedPrice);
+                syncPrice(row);
+            }
+            return;
+        }
+
+        if (preservePrice && savedPrice !== '') {
+            row.querySelector('.harga-view').value = toInputMoney(savedPrice);
+            syncPrice(row);
+        } else updateServicePrice(row);
+    }
     function populateServices(row, selected, preservePrice = false) {
+        syncRsudPanel(row);
+        if (isRsudMode()) {
+            populateRsudServices(row, selected, preservePrice, true);
+            return;
+        }
         if (!codeSelect || !catalog.length) return;
         const savedPrice = row.querySelector('.harga-value').value;
         const account = catalog.find(account => account.kode_rek === codeSelect.value);
@@ -156,15 +391,17 @@
         );
         select.disabled = !account;
 
+        const manualToggle = row.querySelector('.manual-uraian-toggle');
         const isKnownService = Boolean(selected && referenceService(catalog, codeSelect.value, selected));
         if (selected && !isKnownService && manualInput) {
             manualInput.value = selected;
+            if (manualToggle) manualToggle.checked = true;
         }
 
         select.value = isKnownService ? selected : '';
-        syncUraianRequired(row);
+        syncManualMode(row);
 
-        if (manualInput?.value.trim()) {
+        if (isManualMode(row) || manualInput?.value.trim()) {
             if (savedPrice !== '') {
                 row.querySelector('.harga-view').value = toInputMoney(savedPrice);
                 syncPrice(row);
@@ -294,7 +531,9 @@
         return valid && historyValid;
     }
     function initialize(row) {
-        const manualVal = row.querySelector('.pelayanan-manual-input')?.value.trim() || '';
+        const manualVal = isManualMode(row)
+            ? (row.querySelector('.pelayanan-manual-input')?.value.trim() || '')
+            : '';
         const initialUraian = manualVal !== ''
             ? manualVal
             : (row.querySelector('.pelayanan-select')?.value || '');
@@ -304,6 +543,7 @@
             view.value = toInputMoney(row.querySelector('.cagr-value[data-field="' + view.dataset.field + '"]').value);
         });
         setMode(row);
+        syncManualMode(row);
         syncPrice(row);
         syncHistory(row);
     }
@@ -312,14 +552,30 @@
     codeSelect?.addEventListener('change', function () {
         updateDescription();
         rows().forEach(row => {
-            const manualVal = row.querySelector('.pelayanan-manual-input')?.value.trim() || '';
-            populateServices(row, manualVal, manualVal !== '');
+            if (isRsudMode()) {
+                const currentUraian = isManualMode(row)
+                    ? (row.querySelector('.pelayanan-manual-input')?.value.trim() || '')
+                    : (row.querySelector('.pelayanan-select')?.value || '');
+                populateServices(row, currentUraian, true);
+                return;
+            }
+            const manualVal = isManualMode(row)
+                ? (row.querySelector('.pelayanan-manual-input')?.value.trim() || '')
+                : '';
+            populateServices(row, manualVal, isManualMode(row));
         });
         refresh();
     });
     list.addEventListener('input', function (event) {
         const row = event.target.closest('.pelayanan-row');
         if (!row) return;
+        if (event.target.classList.contains('rsud-search-input')) {
+            if (isRsudMode()) {
+                const select = row.querySelector('.pelayanan-select');
+                populateRsudServices(row, select?.value || '', true, false);
+            }
+            return;
+        }
         if (event.target.classList.contains('pelayanan-manual-input')) {
             if (event.target.value.trim() !== '') {
                 const select = row.querySelector('.pelayanan-select');
@@ -332,8 +588,51 @@
         refresh();
     });
     list.addEventListener('change', function (event) {
+        const row = event.target.closest('.pelayanan-row');
+        if (!row) return;
+        if (event.target.classList.contains('unit-pelayanan-select')) {
+            if (isRsudMode()) {
+                const unitData = rsudCatalog[event.target.value] || null;
+                populateRsudFilters(row, unitData, null, true);
+                populateRsudServices(row, '', false, false);
+                refresh();
+            }
+            return;
+        }
+        if (event.target.classList.contains('rsud-kategori-select')) {
+            if (isRsudMode()) {
+                const unitData = rsudCatalog[row.querySelector('.unit-pelayanan-select')?.value || ''] || null;
+                populateRsudSubCategories(row, unitData, false);
+                populateRsudServices(row, row.querySelector('.pelayanan-select')?.value || '', true, false);
+                refresh();
+            }
+            return;
+        }
+        if (event.target.classList.contains('rsud-subkategori-select')) {
+            if (isRsudMode()) {
+                populateRsudServices(row, row.querySelector('.pelayanan-select')?.value || '', true, false);
+                refresh();
+            }
+            return;
+        }
+        if (event.target.classList.contains('manual-uraian-toggle')) {
+            const select = row.querySelector('.pelayanan-select');
+            const manualInput = row.querySelector('.pelayanan-manual-input');
+            if (event.target.checked) {
+                if (select) select.value = '';
+                syncManualMode(row);
+                manualInput?.focus();
+            } else {
+                if (manualInput) manualInput.value = '';
+                syncManualMode(row);
+                if (isRsudMode()) {
+                    populateRsudServices(row, select?.value || '', true, false);
+                }
+            }
+            refresh();
+            return;
+        }
         if (event.target.classList.contains('pelayanan-select')) {
-            const row = event.target.closest('.pelayanan-row');
             if (event.target.value !== '') {
                 const manualInput = row.querySelector('.pelayanan-manual-input');
                 if (manualInput) manualInput.value = '';
@@ -343,7 +642,6 @@
             return;
         }
         if (!event.target.classList.contains('cagr-toggle')) return;
-        const row = event.target.closest('.pelayanan-row');
         setMode(row);
         syncPrice(row);
         syncHistory(row);
@@ -401,7 +699,7 @@
                 side: localSide,
                 services: Object.values(services).map(service => ({
                     ...service,
-                    uraian: (service.uraian_manual || '').trim() !== '' ? service.uraian_manual.trim() : service.uraian,
+                    uraian: (service.uraian_manual || '').trim() !== '' ? service.uraian_manual.trim() : (service.uraian || ''),
                 })),
             } }));
             window.bootstrap.Modal.getOrCreateInstance(modal).hide();
@@ -425,18 +723,24 @@
         list.innerHTML = '';
         nextIndex = 0;
         const currentUpt = record?.nama_blud || blud?.value || form.dataset.currentUpt || form.dataset.userUpt || '';
+        activeEditorUpt = currentUpt;
         updateUnitOptions(template.content.querySelector('.unit-pelayanan-select'), currentUpt);
+        syncRsudPanel(template.content, currentUpt);
         const data = record?.jenis_pelayanans?.length ? record.jenis_pelayanans : [{}];
         data.forEach(service => {
             list.insertAdjacentHTML('beforeend', template.innerHTML.replace(/__INDEX__/g, String(nextIndex++)));
             const row = rows().at(-1);
             updateUnitOptions(row.querySelector('.unit-pelayanan-select'), currentUpt, service.unit_pelayanan);
+            syncRsudPanel(row, currentUpt);
+            const manualToggle = row.querySelector('.manual-uraian-toggle');
+            if (manualToggle) manualToggle.checked = false;
             const manualInput = row.querySelector('.pelayanan-manual-input');
             if (manualInput) manualInput.value = '';
             const resolvedUraian = String((service.uraian_manual || '').trim() || service.uraian || '').trim();
             row.querySelectorAll('input[name], select[name]').forEach(input => {
                 const key = input.name.match(/\[([^\]]+)\]$/)?.[1];
                 if (input.classList.contains('cagr-toggle')) input.checked = Boolean(service.gunakan_cagr);
+                else if (input.classList.contains('manual-uraian-toggle')) { /* handled */ }
                 else if (input.classList.contains('pelayanan-manual-input')) { /* handled by populateServices */ }
                 else if (input.classList.contains('pelayanan-select')) populateServices(row, resolvedUraian);
                 else if (input.classList.contains('unit-pelayanan-select')) { /* handled */ }
@@ -450,8 +754,18 @@
     }
     document.getElementById('nama-blud')?.addEventListener('change', function () {
         const upt = this.value || form.dataset.userUpt || '';
-        rows().forEach(row => updateUnitOptions(row.querySelector('.unit-pelayanan-select'), upt));
+        activeEditorUpt = upt;
+        rows().forEach(row => {
+            updateUnitOptions(row.querySelector('.unit-pelayanan-select'), upt);
+            syncRsudPanel(row, upt);
+            if (isRsudMode(upt)) {
+                populateRsudFilters(row, null, null, true);
+            }
+            populateServices(row, '', false);
+        });
         updateUnitOptions(template.content.querySelector('.unit-pelayanan-select'), upt);
+        syncRsudPanel(template.content, upt);
+        refresh();
     });
     document.getElementById('tambah-pendapatan')?.addEventListener('click', () => openEditor());
     window.addEventListener('pendapatan:open', function (event) {
