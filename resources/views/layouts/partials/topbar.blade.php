@@ -58,9 +58,12 @@
 
                               <div class="dropdown-divider my-1"></div>
 
-                              <a class="dropdown-item text-danger" href="{{ route('second', ['auth', 'login'])}}">
-                                   <iconify-icon icon="solar:logout-3-broken" class="align-middle me-2 fs-18"></iconify-icon><span class="align-middle">Logout</span>
-                              </a>
+                              <form method="POST" action="{{ route('logout') }}">
+                                   @csrf
+                                   <button type="submit" class="dropdown-item text-danger">
+                                        <iconify-icon icon="solar:logout-3-broken" class="align-middle me-2 fs-18"></iconify-icon><span class="align-middle">Logout</span>
+                                   </button>
+                              </form>
                          </div>
                     </div>
                </div>

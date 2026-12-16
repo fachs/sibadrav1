@@ -284,6 +284,7 @@ Route::middleware(['auth', \App\Http\Middleware\GunakanTahunAnggaran::class])->g
     Route::resource('bku-bendahara-pengeluaran', BkuBendaharaPengeluaranController::class)->except(['create', 'show', 'edit']);
 
     // Route dinamis (fallback) untuk view template dipindahkan ke paling bawah
+    Route::get('auth/login', fn () => redirect()->route('login'));
     Route::get('{first}/{second}/{third}', [RoutingController::class, 'thirdLevel'])->name('third');
     Route::get('{first}/{second}', [RoutingController::class, 'secondLevel'])->name('second');
     Route::get('{any}', [RoutingController::class, 'root'])->name('any');
