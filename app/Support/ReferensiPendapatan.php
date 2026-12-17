@@ -101,6 +101,15 @@ class ReferensiPendapatan
         return $this->rekening;
     }
 
+    /** @return array<int, array<string, mixed>> */
+    public function pendapatanRekening(): array
+    {
+        return array_values(array_filter(
+            $this->rekening,
+            fn (array $item): bool => str_starts_with((string) ($item['kode_rek'] ?? ''), '4.1.')
+        ));
+    }
+
     public function codes(): array
     {
         return array_column($this->rekening, 'kode_rek');

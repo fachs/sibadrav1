@@ -6,6 +6,7 @@ use App\Models\Akun;
 use App\Models\BuktiDukungPenerimaan;
 use App\Models\Penerimaan;
 use App\Models\UnitBlud;
+use App\Support\ReferensiPendapatan;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Carbon\Carbon;
@@ -123,6 +124,8 @@ class PenerimaanController extends Controller
                 ->first();
         }
 
+        $rekeningPendapatanOptions = app(ReferensiPendapatan::class)->pendapatanRekening();
+
         return view($viewName, compact(
             'penerimaans',
             'selectedPeriode',
@@ -133,7 +136,8 @@ class PenerimaanController extends Controller
             'alasanBlokir',
             'totalDiterima',
             'totalDisetorkan',
-            'totalSelisih'
+            'totalSelisih',
+            'rekeningPendapatanOptions'
         ));
     }
 
@@ -234,6 +238,7 @@ class PenerimaanController extends Controller
         ]);
 
         $bulanValid = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+        $allowedKodeRekening = array_column(app(ReferensiPendapatan::class)->pendapatanRekening(), 'kode_rek');
 
         $validated = $request->validate([
             'tahun_anggaran'   => 'required|string|max:50',
@@ -252,9 +257,10 @@ class PenerimaanController extends Controller
                 Rule::unique('penerimaans', 'nomor_terima')->whereNull('deleted_at'),
             ] : ['nullable', 'string', 'max:100'],
             'nomor_tbp'        => $isTunai ? ['required', 'string', 'max:100'] : ['nullable', 'string', 'max:100'],
-            'kode_rekening'    => 'required|string|max:100',
+            'kode_rekening'    => ['required', 'string', 'max:100', Rule::in($allowedKodeRekening)],
             'uraian'           => 'nullable|string',
         ], [
+            'kode_rekening.in' => 'Pilih kode rekening sesuai daftar referensi RBA Pendapatan.',
             'nomor_tbp.required' => 'Nomor TBP wajib diisi untuk cara pembayaran Tunai.',
             'nomor_terima.required' => 'Nomor TBP wajib diisi untuk cara pembayaran Tunai.',
             'nomor_terima.unique' => 'Nomor TBP tersebut sudah terdaftar.',
@@ -342,6 +348,10 @@ class PenerimaanController extends Controller
         ]);
 
         $bulanValid = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+        $allowedKodeRekening = array_column(app(ReferensiPendapatan::class)->pendapatanRekening(), 'kode_rek');
+        if (filled($penerimaan->kode_rekening) && !in_array($penerimaan->kode_rekening, $allowedKodeRekening, true)) {
+            $allowedKodeRekening[] = $penerimaan->kode_rekening;
+        }
 
         $validated = $request->validate([
             'tahun_anggaran'   => 'required|string|max:50',
@@ -362,9 +372,10 @@ class PenerimaanController extends Controller
                     ->whereNull('deleted_at'),
             ] : ['nullable', 'string', 'max:100'],
             'nomor_tbp'        => $isTunai ? ['required', 'string', 'max:100'] : ['nullable', 'string', 'max:100'],
-            'kode_rekening'    => 'required|string|max:100',
+            'kode_rekening'    => ['required', 'string', 'max:100', Rule::in($allowedKodeRekening)],
             'uraian'           => 'nullable|string',
         ], [
+            'kode_rekening.in' => 'Pilih kode rekening sesuai daftar referensi RBA Pendapatan.',
             'nomor_tbp.required' => 'Nomor TBP wajib diisi untuk cara pembayaran Tunai.',
             'nomor_terima.required' => 'Nomor TBP wajib diisi untuk cara pembayaran Tunai.',
             'nomor_terima.unique' => 'Nomor TBP tersebut sudah terdaftar.',

@@ -40,8 +40,14 @@ class CetakBukuController extends Controller
         }
 
         $totalPenerimaanQuery = Penerimaan::query()->where('tahun_anggaran', $tahun);
-        $totalPengembalianQuery = Pengembalian::with('penerimaan.transaksis')
-            ->whereHas('penerimaan', fn ($query) => $query->where('tahun_anggaran', $tahun));
+        $totalPengembalianQuery = Pengembalian::with(['rincians', 'penerimaan.transaksis'])
+            ->where(function ($q) use ($tahun) {
+                $q->where('tahun_anggaran', (string) $tahun)
+                    ->orWhere(function ($q2) use ($tahun) {
+                        $q2->whereNull('tahun_anggaran')
+                            ->whereHas('penerimaan', fn ($pq) => $pq->where('tahun_anggaran', $tahun));
+                    });
+            });
         $penerimaanQuery = Penerimaan::with(['transaksis', 'unitBlud'])->where('tahun_anggaran', $tahun);
 
         if (!$isDinkes && $unitBludId) {
@@ -57,10 +63,17 @@ class CetakBukuController extends Controller
         }
 
         if ($selectedPeriode) {
+            $bulanIdx = array_search($selectedPeriode, self::BULAN_LIST, true);
+            $bulanNum = $bulanIdx === false ? null : ($bulanIdx + 1);
             $totalPenerimaanQuery->where('periode', $selectedPeriode);
             $penerimaanQuery->where('periode', $selectedPeriode);
-            $totalPengembalianQuery->whereHas('penerimaan', function ($q) use ($selectedPeriode) {
-                $q->where('periode', $selectedPeriode);
+            $totalPengembalianQuery->where(function ($q) use ($selectedPeriode, $bulanNum) {
+                if ($bulanNum !== null) {
+                    $q->whereMonth('tanggal', $bulanNum);
+                }
+                $q->orWhereHas('penerimaan', function ($pq) use ($selectedPeriode) {
+                    $pq->where('periode', $selectedPeriode);
+                });
             });
         }
 
@@ -82,7 +95,7 @@ class CetakBukuController extends Controller
             ->sum('transaksi_penerimaans.total_biaya');
         $totalPenyetoran = (float) $penyetorans->sum('jumlah');
         $totalPengembalian = (float) $totalPengembalianQuery->get()->sum(function ($p) {
-            return $p->penerimaan ? $p->penerimaan->jumlah : 0;
+            return (float) $p->jumlah;
         });
 
         $selectedUnitBludName = null;

@@ -166,13 +166,26 @@
                     </div>
                </li> <!-- end Pages Menu -->
 
+               @php
+                    $upMenuActive = request()->routeIs('penetapan-up.*') || request()->routeIs('pencairan-up.*');
+               @endphp
                <li class="nav-item">
-                    <a class="nav-link" href="{{ route('pencairan-up.index') }}">
+                    <a class="nav-link menu-arrow {{ $upMenuActive ? 'active' : '' }}" href="#sidebarUp" data-bs-toggle="collapse" role="button" aria-expanded="{{ $upMenuActive ? 'true' : 'false' }}" aria-controls="sidebarUp">
                          <span class="nav-icon">
                               <i class="ri-money-dollar-circle-line"></i>
                          </span>
                          <span class="nav-text"> UP </span>
                     </a>
+                    <div class="collapse {{ $upMenuActive ? 'show' : '' }}" id="sidebarUp">
+                         <ul class="nav sub-navbar-nav">
+                              <li class="sub-nav-item">
+                                   <a class="sub-nav-link {{ request()->routeIs('penetapan-up.*') ? 'active' : '' }}" href="{{ route('penetapan-up.index') }}">Penetapan UP</a>
+                              </li>
+                              <li class="sub-nav-item">
+                                   <a class="sub-nav-link {{ request()->routeIs('pencairan-up.*') ? 'active' : '' }}" href="{{ route('pencairan-up.index') }}">Pengajuan UP</a>
+                              </li>
+                         </ul>
+                    </div>
                </li>
 
                

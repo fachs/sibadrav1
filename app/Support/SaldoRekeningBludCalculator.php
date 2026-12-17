@@ -45,16 +45,39 @@ class SaldoRekeningBludCalculator
                 ->whereIn('penerimaan_id', $disetorkanIds)
                 ->sum('total_biaya');
 
-        $pengembalianPenerimaanIds = Pengembalian::query()
+        $pengembalians = Pengembalian::with(['rincians', 'rekeningBlud', 'penerimaan.transaksis'])
             ->where('unit_blud_id', $unitBludId)
-            ->whereHas('penerimaan', fn ($q) => $q->where('tahun_anggaran', $tahun))
-            ->pluck('penerimaan_id');
+            ->where(function ($q) use ($tahun) {
+                $q->where('tahun_anggaran', (string) $tahun)
+                    ->orWhere(function ($q2) use ($tahun) {
+                        $q2->whereNull('tahun_anggaran')
+                            ->whereHas('penerimaan', fn ($pq) => $pq->where('tahun_anggaran', $tahun));
+                    });
+            })
+            ->get();
 
-        $totalPengembalian = $pengembalianPenerimaanIds->isEmpty()
-            ? 0.0
-            : (float) DB::table('transaksi_penerimaans')
-                ->whereIn('penerimaan_id', $pengembalianPenerimaanIds)
-                ->sum('total_biaya');
+        $pengembalianByJenis = [
+            RekeningBlud::JENIS_PENERIMAAN => 0.0,
+            RekeningBlud::JENIS_PENGELUARAN => 0.0,
+            RekeningBlud::JENIS_BLUD => 0.0,
+        ];
+
+        foreach ($pengembalians as $pengembalian) {
+            $jenis = $pengembalian->rekeningBlud?->jenis;
+            if (!$jenis && filled($pengembalian->dibayar_dari_rekening)) {
+                foreach (RekeningBlud::JENIS_LIST as $candidate) {
+                    if (str_starts_with((string) $pengembalian->dibayar_dari_rekening, $candidate)) {
+                        $jenis = $candidate;
+                        break;
+                    }
+                }
+            }
+            $jenis ??= RekeningBlud::JENIS_PENERIMAAN;
+            if (!array_key_exists($jenis, $pengembalianByJenis)) {
+                $jenis = RekeningBlud::JENIS_PENERIMAAN;
+            }
+            $pengembalianByJenis[$jenis] += (float) $pengembalian->jumlah;
+        }
 
         // 2. Pencairan SPD UP, GU, LS (Keluar dari Rekening BLUD -> Masuk ke Rek. Bendahara Pengeluaran)
         $totalSpdUp = (float) Up::query()
@@ -96,15 +119,15 @@ class SaldoRekeningBludCalculator
         return [
             RekeningBlud::JENIS_PENERIMAAN => [
                 'masuk' => $totalDiterima,
-                'keluar' => $totalDisetorkan + $totalPengembalian,
+                'keluar' => $totalDisetorkan + $pengembalianByJenis[RekeningBlud::JENIS_PENERIMAAN],
             ],
             RekeningBlud::JENIS_PENGELUARAN => [
                 'masuk' => $totalPencairanSpd + $bkuBendaharaMasuk,
-                'keluar' => $bkuBendaharaKeluar,
+                'keluar' => $bkuBendaharaKeluar + $pengembalianByJenis[RekeningBlud::JENIS_PENGELUARAN],
             ],
             RekeningBlud::JENIS_BLUD => [
                 'masuk' => $totalDisetorkan + $bkuPkMasukManual,
-                'keluar' => $totalPencairanSpd + $bkuPkKeluarManual,
+                'keluar' => $totalPencairanSpd + $bkuPkKeluarManual + $pengembalianByJenis[RekeningBlud::JENIS_BLUD],
             ],
         ];
     }

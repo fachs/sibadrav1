@@ -291,6 +291,7 @@
                                             'November',
                                             'Desember',
                                         ];
+                                        $rekeningPendapatanOptions = $rekeningPendapatanOptions ?? app(\App\Support\ReferensiPendapatan::class)->pendapatanRekening();
                                     @endphp
 
                                     <div class="modal-body">
@@ -342,10 +343,11 @@
                                                 <label class="form-label">Kode Rekening</label>
                                                 <select class="form-select" name="kode_rekening" id="kode_rekening" onchange="updateUraianFromKodeRekening(this, 'uraian')" required>
                                                     <option value="">-- Pilih Kode Rekening --</option>
-                                                    <option value="4.1.04.16.02.0001">4.1.04.16.02.0001 - Pendapatan BLUD dari Jasa Layanan</option>
-                                                    <option value="4.3.03.02.01.0001">4.3.03.02.01.0001 - Pendapatan Dana Kapitasi pada FKTP</option>
-                                                    <option value="4.1.02.01.01.0001">4.1.02.01.01.0001 - Retribusi Pelayanan Kesehatan di Puskesmas</option>
-                                                    <option value="4.1.02.01.01.0006">4.1.02.01.01.0006 - Retribusi Pelayanan Kesehatan di Puskesmas</option>
+                                                    @foreach ($rekeningPendapatanOptions as $rek)
+                                                        <option value="{{ $rek['kode_rek'] }}" @selected(old('kode_rekening') === $rek['kode_rek'])>
+                                                            {{ $rek['kode_rek'] }} - {{ $rek['uraian'] }}
+                                                        </option>
+                                                    @endforeach
                                                 </select>
                                             </div>
 
@@ -587,6 +589,10 @@
                                                                                 </div>
                                                                             </div>
 
+                                                                            @php
+                                                                                $editKodeRekening = $item->kode_rekening;
+                                                                                $isKnownKodeRekening = collect($rekeningPendapatanOptions)->contains('kode_rek', $editKodeRekening);
+                                                                            @endphp
                                                                             <div class="col-md-6">
                                                                                 <label class="form-label">Kode Rekening</label>
                                                                                 <select class="form-select"
@@ -597,18 +603,16 @@
                                                                                     onchange="updateUraianFromKodeRekening(this, 'uraian_edit_{{ $item->id }}')"
                                                                                     required>
                                                                                     <option value="">-- Pilih Kode Rekening --</option>
-                                                                                    <option value="4.1.04.16.02.0001" {{ $item->kode_rekening === '4.1.04.16.02.0001' ? 'selected' : '' }}>
-                                                                                        4.1.04.16.02.0001 - Pendapatan BLUD dari Jasa Layanan
-                                                                                    </option>
-                                                                                    <option value="4.3.03.02.01.0001" {{ $item->kode_rekening === '4.3.03.02.01.0001' ? 'selected' : '' }}>
-                                                                                        4.3.03.02.01.0001 - Pendapatan Dana Kapitasi pada FKTP
-                                                                                    </option>
-                                                                                    <option value="4.1.02.01.01.0001" {{ $item->kode_rekening === '4.1.02.01.01.0001' ? 'selected' : '' }}>
-                                                                                        4.1.02.01.01.0001 - Retribusi Pelayanan Kesehatan di Puskesmas
-                                                                                    </option>
-                                                                                    <option value="4.1.02.01.01.0006" {{ $item->kode_rekening === '4.1.02.01.01.0006' ? 'selected' : '' }}>
-                                                                                        4.1.02.01.01.0006 - Retribusi Pelayanan Kesehatan di Puskesmas
-                                                                                    </option>
+                                                                                    @foreach ($rekeningPendapatanOptions as $rek)
+                                                                                        <option value="{{ $rek['kode_rek'] }}" {{ $editKodeRekening === $rek['kode_rek'] ? 'selected' : '' }}>
+                                                                                            {{ $rek['kode_rek'] }} - {{ $rek['uraian'] }}
+                                                                                        </option>
+                                                                                    @endforeach
+                                                                                    @if (filled($editKodeRekening) && !$isKnownKodeRekening)
+                                                                                        <option value="{{ $editKodeRekening }}" selected>
+                                                                                            {{ $editKodeRekening }}{{ $item->uraian ? ' - '.$item->uraian : '' }} (Kode Lama)
+                                                                                        </option>
+                                                                                    @endif
                                                                                 </select>
                                                                             </div>
 
@@ -682,13 +686,12 @@
                 }
             }
 
+            @php
+                $mapUraianRekening = collect($rekeningPendapatanOptions ?? app(\App\Support\ReferensiPendapatan::class)->pendapatanRekening())
+                    ->pluck('uraian', 'kode_rek');
+            @endphp
             function updateUraianFromKodeRekening(kodeSelect, uraianInputId) {
-                const mapUraian = {
-                    '4.1.04.16.02.0001': 'Pendapatan BLUD dari Jasa Layanan',
-                    '4.3.03.02.01.0001': 'Pendapatan Dana Kapitasi pada FKTP',
-                    '4.1.02.01.01.0001': 'Retribusi Pelayanan Kesehatan di Puskesmas',
-                    '4.1.02.01.01.0006': 'Retribusi Pelayanan Kesehatan di Puskesmas'
-                };
+                const mapUraian = @json($mapUraianRekening);
                 
                 const uraianInput = document.getElementById(uraianInputId);
                 if (uraianInput) {
