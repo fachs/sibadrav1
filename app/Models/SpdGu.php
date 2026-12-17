@@ -15,6 +15,7 @@ class SpdGu extends Model
 
     protected $fillable = [
         'nomor',
+        'tanggal_spd',
         'unit_blud_id',
         'nomor_dba',
         'tanggal_dba',

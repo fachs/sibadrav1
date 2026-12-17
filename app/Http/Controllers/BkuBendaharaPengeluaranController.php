@@ -50,7 +50,7 @@ class BkuBendaharaPengeluaranController extends Controller
             $obj->unit_blud_id = $gu->unit_blud_id;
             $obj->id = 'gu_'.$gu->id;
             $obj->no_transaksi = $gu->nomor;
-            $obj->tanggal = $gu->tanggal_dba ?? $gu->created_at->format('Y-m-d');
+            $obj->tanggal = $gu->tanggal_spd ?? $gu->tanggal_dba ?? $gu->created_at->format('Y-m-d');
             $obj->kode_rekening = '-';
             $obj->uraian = 'Penerimaan GU';
             $obj->penerimaan = $gu->jumlah_akhir; 

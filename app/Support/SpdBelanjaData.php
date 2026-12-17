@@ -10,8 +10,10 @@ class SpdBelanjaData
     public function entries(?int $unitId, bool $allUnits = false, ?string $before = null, ?int $year = null): Collection
     {
         $rows = collect();
-        $date = 'COALESCE(s.tanggal_dba, DATE(s.created_at))';
         foreach (['ls', 'gu'] as $kind) {
+            $date = ($kind === 'gu' && \Illuminate\Support\Facades\Schema::hasColumn('spd_gus', 'tanggal_spd'))
+                ? 'COALESCE(s.tanggal_spd, s.tanggal_dba, DATE(s.created_at))'
+                : 'COALESCE(s.tanggal_dba, DATE(s.created_at))';
             $query = DB::table('spd_'.$kind.'s as s')->whereNull('s.deleted_at')
                 ->whereRaw($date.' IS NOT NULL')
                 ->when(!$allUnits, fn ($query) => $unitId === null ? $query->whereRaw('1 = 0') : $query->where('s.unit_blud_id', $unitId))
