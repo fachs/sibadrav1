@@ -16,7 +16,7 @@ class GunakanTahunAnggaran
         $active = TahunAnggaran::saved($request);
         if ($active !== null) {
             $yearBound = $request->routeIs('rba*', 'renbut*', 'rencana-kebutuhan*', 'prakiraan-maju.*', 'angkas*', 'bku*',
-                'penerimaan*', 'penyetoran*', 'transaksi-penerimaan*', 'pengembalian*', 'penetapan-up*', 'pencairan-ls*', 'ppd-*', 'opd-*', 'spd-*', 'lpj-pengeluaran*');
+                'penerimaan*', 'penyetoran*', 'transaksi-penerimaan*', 'pengembalian*', 'penetapan-up*', 'pencairan-up*', 'pencairan-gu*', 'pencairan-ls*', 'ppd-*', 'opd-*', 'spd-*', 'lpj-pengeluaran*');
             $submittedYear = $request->input('_tahun_aktif') ?? $request->header('X-Tahun-Anggaran');
             if ($submittedYear === null && !$request->routeIs('rba.ambang-batas.*')) {
                 $submittedYear = $request->request->get('tahun');

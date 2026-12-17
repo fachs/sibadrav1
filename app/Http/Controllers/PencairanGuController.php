@@ -6,57 +6,61 @@ use App\Models\OpdGu;
 use App\Models\PenetapanUp;
 use App\Models\PpdGu;
 use App\Models\SpdGu;
-use App\Models\UnitBlud;
 use App\Models\Up;
 use App\Support\RekeningBludOptions;
+use App\Support\SaldoRekeningBludCalculator;
 use App\Support\TahunAnggaran;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class PencairanGuController extends Controller
 {
-    public function index()
+    public function index(?Request $request = null, ?SaldoRekeningBludCalculator $saldoCalculator = null)
     {
         PpdGuController::ensureSchema();
 
-        $user = auth()->user();
-        $tahun = TahunAnggaran::selected();
-        $isDinkes = strtolower(trim((string) $user->upt)) === 'dinas kesehatan';
-        $unitBlud = UnitBlud::whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $user->upt))])->first();
+        $request ??= request();
+        $saldoCalculator ??= app(SaldoRekeningBludCalculator::class);
+        $tahun = TahunAnggaran::selected($request);
 
-        $ppdGusQuery = PpdGu::where('tahun_anggaran', $tahun)->with(['unitBlud', 'opdGu'])->orderByDesc('id');
-        $opdGusQuery = OpdGu::where('tahun_anggaran', $tahun)->with(['unitBlud', 'ppdGu', 'spdGu'])->orderByDesc('id');
-        $spdGusQuery = SpdGu::where('tahun_anggaran', $tahun)->with(['unitBlud', 'opdGu.ppdGu'])->orderByDesc('id');
+        [$canFilterUnit, $unitOptions, $unitBlud] = RekeningBludOptions::resolveUnitContext($request);
+        $unitId = $unitBlud?->id;
 
-        if (!$isDinkes) {
-            if (!$unitBlud) {
-                $ppdGusQuery->whereRaw('1 = 0');
-                $opdGusQuery->whereRaw('1 = 0');
-                $spdGusQuery->whereRaw('1 = 0');
-            } else {
-                $ppdGusQuery->where('unit_blud_id', $unitBlud->id);
-                $opdGusQuery->where('unit_blud_id', $unitBlud->id);
-                $spdGusQuery->where('unit_blud_id', $unitBlud->id);
-            }
-        }
+        $ppdGus = $unitId
+            ? PpdGu::where('tahun_anggaran', $tahun)->where('unit_blud_id', $unitId)->with(['unitBlud', 'opdGu.spdGu'])->orderByDesc('id')->get()
+            : collect();
+        $opdGus = $unitId
+            ? OpdGu::where('tahun_anggaran', $tahun)->where('unit_blud_id', $unitId)->with(['unitBlud', 'ppdGu', 'spdGu'])->orderByDesc('id')->get()
+            : collect();
+        $spdGus = $unitId
+            ? SpdGu::where('tahun_anggaran', $tahun)->where('unit_blud_id', $unitId)->with(['unitBlud', 'opdGu.ppdGu'])->orderByDesc('id')->get()
+            : collect();
 
         $nilaiUp = 0;
-        if ($unitBlud) {
-            $nilaiUp = (int) Up::where('tahun_anggaran', $tahun)->where('unit_blud_id', $unitBlud->id)->sum('jumlah');
+        if ($unitId) {
+            $nilaiUp = (int) Up::where('tahun_anggaran', $tahun)->where('unit_blud_id', $unitId)->sum('jumlah');
             if ($nilaiUp <= 0 && Schema::hasTable('penetapan_ups')) {
-                $nilaiUp = (int) (PenetapanUp::where('tahun_anggaran', $tahun)->where('unit_blud_id', $unitBlud->id)->value('besaran_up') ?? 0);
+                $nilaiUp = (int) (PenetapanUp::where('tahun_anggaran', $tahun)->where('unit_blud_id', $unitId)->value('besaran_up') ?? 0);
             }
         }
 
-        [$rekeningAsalOptions, $rekeningTujuanOptions] = RekeningBludOptions::optionsForUnit($unitBlud?->id);
+        [$rekeningAsalOptions, $rekeningTujuanOptions] = RekeningBludOptions::optionsForUnit($unitId);
+        $rekeningCards = RekeningBludOptions::balanceCardsForUnit($unitId, $tahun, $saldoCalculator);
         $defaultTanggalSppd = (int) Carbon::now('Asia/Jakarta')->year === $tahun
             ? Carbon::now('Asia/Jakarta')->toDateString()
             : sprintf('%04d-01-01', $tahun);
 
         return view('pencairan-gu', [
-            'ppdGus' => $ppdGusQuery->get(),
-            'opdGus' => $opdGusQuery->get(),
-            'spdGus' => $spdGusQuery->get(),
+            'ppdGus' => $ppdGus,
+            'opdGus' => $opdGus,
+            'spdGus' => $spdGus,
+            'canFilterUnit' => $canFilterUnit,
+            'unitOptions' => $unitOptions,
+            'selectedUnit' => $unitBlud,
+            'rekeningCards' => $rekeningCards,
             'rekeningAsalOptions' => $rekeningAsalOptions,
             'rekeningTujuanOptions' => $rekeningTujuanOptions,
             'defaultTanggalSppd' => $defaultTanggalSppd,
@@ -64,5 +68,26 @@ class PencairanGuController extends Controller
             'sisaUp' => $nilaiUp,
             'tahun' => $tahun,
         ]);
+    }
+
+    public function registerPdf(Request $request)
+    {
+        PpdGuController::ensureSchema();
+
+        $tahun = TahunAnggaran::selected($request);
+        [, , $unitBlud] = RekeningBludOptions::resolveUnitContext($request);
+        $unitId = $unitBlud?->id;
+
+        $ppdGus = $unitId
+            ? PpdGu::where('tahun_anggaran', $tahun)->where('unit_blud_id', $unitId)->with('opdGu.spdGu')->orderBy('id')->get()
+            : collect();
+
+        $pdf = Pdf::loadView('pdf.register-gu', [
+            'unitBlud' => $unitBlud,
+            'tahun' => $tahun,
+            'ppdGus' => $ppdGus,
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->download('Register-GU-' . Str::slug($unitBlud?->nama ?? 'unit') . '-' . $tahun . '.pdf');
     }
 }

@@ -211,10 +211,12 @@ Route::middleware(['auth', \App\Http\Middleware\GunakanTahunAnggaran::class])->g
     Route::resource('akun', AkunController::class);
 
     Route::get('/pencairan-up', [PencairanUpController::class, 'index'])->name('pencairan-up.index');
+    Route::get('/pencairan-up/register-pdf', [PencairanUpController::class, 'registerPdf'])->name('pencairan-up.register-pdf');
     Route::get('/penetapan-up', [PenetapanUpController::class, 'index'])->name('penetapan-up.index');
     Route::post('/penetapan-up', [PenetapanUpController::class, 'store'])->name('penetapan-up.store');
     Route::get('/penetapan-up/template-sk', [PenetapanUpController::class, 'downloadTemplateSk'])->name('penetapan-up.template-sk');
     Route::get('/pencairan-gu', [PencairanGuController::class, 'index'])->name('pencairan-gu.index');
+    Route::get('/pencairan-gu/register-pdf', [PencairanGuController::class, 'registerPdf'])->name('pencairan-gu.register-pdf');
     Route::get('/pencairan-ls', [PencairanLsController::class, 'index'])->name('pencairan-ls.index');
     Route::get('/pencairan-ls/register-pdf', [PencairanLsController::class, 'registerPdf'])->name('pencairan-ls.register-pdf');
 

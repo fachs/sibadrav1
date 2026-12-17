@@ -3,12 +3,73 @@
 namespace App\Support;
 
 use App\Models\RekeningBlud;
+use App\Models\UnitBlud;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class RekeningBludOptions
 {
+    public static function resolveUnitContext(Request $request): array
+    {
+        $user = auth()->user();
+        $canFilterUnit = $user->isDinasKesehatan() || $user->hasAnyRole(['Superuser', 'Perencanaan', 'Kepala Dinas', 'Sekretaris Dinas']);
+        $unitOptions = $canFilterUnit ? UnitBlud::orderBy('nama')->get() : collect();
+
+        if ($canFilterUnit) {
+            $requestedUnitId = $request->input('unit_blud_id');
+            $selectedUnit = $requestedUnitId ? UnitBlud::find($requestedUnitId) : $unitOptions->first();
+        } else {
+            $selectedUnit = UnitBlud::whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $user->upt))])->first();
+        }
+
+        return [$canFilterUnit, $unitOptions, $selectedUnit];
+    }
+
+    public static function balanceCardsForUnit(?int $unitId, int $tahun, SaldoRekeningBludCalculator $saldoCalculator): array
+    {
+        $definitions = [
+            RekeningBlud::JENIS_BLUD => 'Rekening BLUD',
+            RekeningBlud::JENIS_PENERIMAAN => 'Rekening Penerimaan',
+            RekeningBlud::JENIS_PENGELUARAN => 'Rekening Pengeluaran',
+        ];
+
+        $cards = [];
+        foreach ($definitions as $jenis => $title) {
+            $cards[$jenis] = [
+                'title' => $title,
+                'subtitle' => 'Belum diatur',
+                'saldo' => 0.0,
+            ];
+        }
+
+        if (!$unitId || !Schema::hasTable('rekening_bluds')) {
+            return array_values($cards);
+        }
+
+        $mutations = [];
+        try {
+            $mutations = $saldoCalculator->mutationsForUnit($unitId, $tahun);
+        } catch (\Throwable $e) {
+            $mutations = [];
+        }
+
+        $records = RekeningBlud::where('unit_blud_id', $unitId)->orderBy('id')->get()->keyBy('jenis');
+        foreach ($definitions as $jenis => $title) {
+            $rek = $records->get($jenis);
+            if ($rek) {
+                $saldo = isset($mutations[$jenis])
+                    ? $saldoCalculator->syncRekeningSaldo($rek, $mutations[$jenis])
+                    : (float) ($rek->saldo ?? 0);
+                $cards[$jenis]['subtitle'] = trim($rek->nama_bank . ($rek->nomor_rekening ? ' - ' . $rek->nomor_rekening : ''));
+                $cards[$jenis]['saldo'] = $saldo;
+            }
+        }
+
+        return array_values($cards);
+    }
+
     public static function optionsForUnit(?int $unitBludId): array
     {
         $asal = [];

@@ -1,369 +1,437 @@
-@extends('layouts.vertical', ['title' => 'Pencairan GU', 'subTitle' => 'GU'])
+@extends('layouts.vertical', ['title' => 'Ganti Uang Persediaan (GU) BLUD', 'subTitle' => 'GU'])
 
 @section('content')
     @php
         $tahunAktif = $tahun ?? \App\Support\TahunAnggaran::selected();
+        $activeTab = request('tab', 'ppd');
         $batasNilaiUp = (int) ($nilaiUp ?? 0);
         $defaultJumlahGu = $batasNilaiUp > 0 ? number_format($batasNilaiUp, 0, ',', '.') : '0';
     @endphp
 
-    <div class="row">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-body">
+    <div class="mb-3">
+        @if ($batasNilaiUp > 0)
+            <small class="text-muted">Batas Nilai UP {{ $tahunAktif }} Aktif: Rp {{ number_format($batasNilaiUp, 0, ',', '.') }}</small>
+        @else
+            <small class="text-danger">Batas Nilai UP {{ $tahunAktif }}: belum ada UP ditetapkan</small>
+        @endif
+    </div>
 
-                    @if (session('success'))
-                        <div class="alert alert-success alert-dismissible fade show">
-                            {{ session('success') }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                        </div>
-                    @endif
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
 
-                    @if ($errors->any())
-                        <div class="alert alert-danger alert-dismissible fade show">
-                            <ul class="mb-0">
-                                @foreach ($errors->all() as $error)
-                                    <li>{{ $error }}</li>
+    @if ($errors->any())
+        <div class="alert alert-danger alert-dismissible fade show">
+            <ul class="mb-0">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
+    {{-- Top Toolbar --}}
+    <div class="card mb-3">
+        <div class="card-body py-2 px-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <form method="GET" action="{{ route('pencairan-gu.index') }}" class="d-flex align-items-center gap-2">
+                    <div class="input-group input-group-sm" style="width: auto;">
+                        <span class="input-group-text">Unit Kerja</span>
+                        @if ($canFilterUnit)
+                            <select name="unit_blud_id" class="form-select" onchange="this.form.submit()">
+                                @foreach ($unitOptions as $u)
+                                    <option value="{{ $u->id }}" @selected((int) $selectedUnit?->id === (int) $u->id)>
+                                        {{ $u->nama }}
+                                    </option>
                                 @endforeach
-                            </ul>
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                        </div>
+                            </select>
+                        @else
+                            <input type="text" class="form-control bg-light" value="{{ $selectedUnit?->nama ?: Auth::user()->upt }}" readonly style="min-width: 190px;">
+                        @endif
+                    </div>
+                </form>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="btn-group btn-group-sm" role="tablist" id="guStageTabs">
+                        <button type="button"
+                            class="btn {{ $activeTab === 'ppd' ? 'btn-outline-primary active' : 'btn-outline-secondary' }}"
+                            data-bs-toggle="tab" data-bs-target="#pane-ppd" role="tab">
+                            SPPD
+                        </button>
+                        <button type="button"
+                            class="btn {{ $activeTab === 'opd' ? 'btn-outline-primary active' : 'btn-outline-secondary' }}"
+                            data-bs-toggle="tab" data-bs-target="#pane-opd" role="tab">
+                            OPD
+                        </button>
+                        <button type="button"
+                            class="btn {{ $activeTab === 'spd' ? 'btn-outline-primary active' : 'btn-outline-secondary' }}"
+                            data-bs-toggle="tab" data-bs-target="#pane-spd" role="tab">
+                            SPD
+                        </button>
+                    </div>
+
+                    <div class="input-group input-group-sm" style="width: 185px;">
+                        <span class="input-group-text bg-transparent"><i class="ri-search-line"></i></span>
+                        <input type="text" id="gu-search-input" class="form-control" placeholder="Cari...">
+                    </div>
+
+                    <div class="dropdown">
+                        <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="ri-printer-line me-1"></i> Register
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li>
+                                <a class="dropdown-item" href="{{ route('pencairan-gu.register-pdf', $selectedUnit ? ['unit_blud_id' => $selectedUnit->id] : []) }}">
+                                    <i class="ri-file-pdf-2-line me-1 text-danger"></i> Unduh Register GU (PDF)
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+
+                    @if(Auth::user()->hasRole('Bendahara Pengeluaran'))
+                    <button type="button" class="btn btn-success btn-sm fw-semibold" id="btnTambahPpdGu">
+                        <i class="ri-add-circle-line me-1"></i> GU Baru
+                    </button>
                     @endif
-
-                    {{-- Tab Navigation --}}
-                    <ul class="nav nav-tabs" id="tabPencairanGu" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link {{ request('tab', 'ppd') === 'ppd' ? 'active' : '' }}" id="tab-ppd" data-bs-toggle="tab" data-bs-target="#pane-ppd" type="button" role="tab">
-                                <i class="ri-file-text-line me-1"></i> PPD-GU
-                                <span class="badge bg-primary ms-1">{{ $ppdGus->count() }}</span>
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link {{ request('tab') === 'opd' ? 'active' : '' }}" id="tab-opd" data-bs-toggle="tab" data-bs-target="#pane-opd" type="button" role="tab">
-                                <i class="ri-file-check-line me-1"></i> OPD-GU
-                                <span class="badge bg-success ms-1">{{ $opdGus->count() }}</span>
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link {{ request('tab') === 'spd' ? 'active' : '' }}" id="tab-spd" data-bs-toggle="tab" data-bs-target="#pane-spd" type="button" role="tab">
-                                <i class="ri-file-download-line me-1"></i> SPD-GU
-                                <span class="badge bg-warning text-dark ms-1">{{ $spdGus->count() }}</span>
-                            </button>
-                        </li>
-                    </ul>
-
-                    {{-- Tab Content --}}
-                    <div class="tab-content border border-top-0 rounded-bottom p-3" id="tabPencairanGuContent">
-
-                        {{-- ==================== TAB PPD-GU ==================== --}}
-                        <div class="tab-pane fade {{ request('tab', 'ppd') === 'ppd' ? 'show active' : '' }}" id="pane-ppd" role="tabpanel">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="mb-0 fw-bold">Permintaan Pencairan Dana GU</h6>
-                                @if(Auth::user()->hasRole('Bendahara Pengeluaran'))
-                                <button type="button" class="btn btn-primary btn-sm" id="btnTambahPpdGu">
-                                    <i class="ri-add-line me-1"></i> Tambah PPD-GU
-                                </button>
-                                @endif
-                            </div>
-                            <div class="table-responsive">
-                                <table class="table table-striped table-bordered table-sm align-middle">
-                                    <thead class="table-dark">
-                                        <tr>
-                                            <th>No SPPD</th>
-                                            <th>Tanggal SPPD</th>
-                                            <th style="min-width: 280px;">Uraian</th>
-                                            <th>Rekening Asal</th>
-                                            <th>Rekening Tujuan</th>
-                                            <th class="text-end">Jumlah GU</th>
-                                            <th style="width: 120px;">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @forelse ($ppdGus as $item)
-                                            @php
-                                                $tglSppd = $item->tanggal_sppd ?: $item->tanggal_sk;
-                                                $rekAsalVal = $item->rekening_asal_id
-                                                    ? 'id:' . $item->rekening_asal_id
-                                                    : ($item->bank_asal ? 'jenis:' . $item->bank_asal : '');
-                                                $rekTujuanVal = $item->rekening_tujuan_id
-                                                    ? 'id:' . $item->rekening_tujuan_id
-                                                    : ($item->bank_tujuan ? 'jenis:' . $item->bank_tujuan : '');
-
-                                                $editPayload = [
-                                                    'id' => $item->id,
-                                                    'update_url' => route('ppd-gu.update', $item->id),
-                                                    'nomor' => $item->nomor,
-                                                    'uraian' => $item->uraian ?: '',
-                                                    'rekening_asal' => $rekAsalVal,
-                                                    'rekening_asal_label' => trim(($item->bank_asal ?? '') . ($item->no_rek && $item->no_rek !== '-' ? ' (' . $item->no_rek . ')' : '')),
-                                                    'rekening_tujuan' => $rekTujuanVal,
-                                                    'rekening_tujuan_label' => trim(($item->bank_tujuan ?? '') . ($item->no_rek_tujuan && $item->no_rek_tujuan !== '-' ? ' (' . $item->no_rek_tujuan . ')' : '')),
-                                                    'jumlah' => (string) ((int) round((float) $item->jumlah)),
-                                                    'tanggal_sppd' => $tglSppd ? \Carbon\Carbon::parse($tglSppd)->format('Y-m-d') : $defaultTanggalSppd,
-                                                    'keterangan' => $item->keterangan ?? '',
-                                                ];
-                                                $prosesOpdPayload = array_merge($editPayload, [
-                                                    'no_opd' => '',
-                                                    'tanggal_opd' => $defaultTanggalSppd,
-                                                    'nomor_dba' => '',
-                                                    'tanggal_dba' => '',
-                                                ]);
-                                            @endphp
-                                            <tr>
-                                                <td class="text-nowrap"><code>{{ $item->nomor }}</code></td>
-                                                <td class="text-nowrap">{{ $tglSppd ? \Carbon\Carbon::parse($tglSppd)->locale('id')->translatedFormat('d F Y') : '-' }}</td>
-                                                <td>
-                                                    <div>{{ $item->uraian ?: '-' }}</div>
-                                                    @if (!empty($item->keterangan))
-                                                        <small class="text-muted">{{ $item->keterangan }}</small>
-                                                    @endif
-                                                </td>
-                                                <td>
-                                                    <div>{{ $item->bank_asal ?: '-' }}</div>
-                                                    @if (!empty($item->no_rek) && $item->no_rek !== '-')
-                                                        <small class="text-muted">{{ $item->no_rek }}</small>
-                                                    @endif
-                                                </td>
-                                                <td>
-                                                    <div>{{ $item->bank_tujuan ?: '-' }}</div>
-                                                    @if (!empty($item->no_rek_tujuan) && $item->no_rek_tujuan !== '-')
-                                                        <small class="text-muted">{{ $item->no_rek_tujuan }}</small>
-                                                    @endif
-                                                </td>
-                                                <td class="text-end text-nowrap fw-semibold">Rp {{ number_format($item->jumlah, 0, ',', '.') }}</td>
-                                                <td>
-                                                    <div class="d-flex gap-1 flex-nowrap">
-                                                        <a href="{{ route('ppd-gu.unduh-surat', $item->id) }}" class="btn btn-sm btn-success" title="Unduh">
-                                                            <i class="ri-file-download-line"></i>
-                                                        </a>
-                                                        @if(Auth::user()->hasRole('Bendahara Pengeluaran') && !$item->opdGu)
-                                                        <button type="button"
-                                                            class="btn btn-sm btn-warning edit-ppd-gu-btn"
-                                                            data-record='@json($editPayload)'
-                                                            title="Edit">
-                                                            <i class="ri-edit-box-line"></i>
-                                                        </button>
-                                                        @endif
-                                                        @if(Auth::user()->hasRole('Pejabat Keuangan') && !$item->opdGu)
-                                                        <button type="button"
-                                                            class="btn btn-sm btn-info proses-opd-gu-btn"
-                                                            data-record='@json($prosesOpdPayload)'
-                                                            title="Proses ke OPD-GU">
-                                                            <i class="ri-arrow-right-circle-line"></i> OPD
-                                                        </button>
-                                                        @endif
-                                                        @if(Auth::user()->hasRole('Bendahara Pengeluaran') && !$item->opdGu)
-                                                        <form action="{{ route('ppd-gu.destroy', $item->id) }}" method="POST" class="d-inline" data-confirm-delete data-confirm-message="Yakin ingin menghapus?">
-                                                            @csrf @method('DELETE')
-                                                            <button type="submit" class="btn btn-sm btn-danger" title="Hapus"><i class="ri-delete-bin-2-line"></i></button>
-                                                        </form>
-                                                        @endif
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        @empty
-                                            <tr><td colspan="7" class="text-center">Data PPD-GU belum tersedia.</td></tr>
-                                        @endforelse
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        {{-- ==================== TAB OPD-GU ==================== --}}
-                        <div class="tab-pane fade {{ request('tab') === 'opd' ? 'show active' : '' }}" id="pane-opd" role="tabpanel">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="mb-0 fw-bold">Otorisasi Pencairan Dana GU</h6>
-                            </div>
-                            <div class="table-responsive">
-                                <table class="table table-striped table-bordered table-sm align-middle">
-                                    <thead class="table-dark">
-                                        <tr>
-                                            <th>No OPD-GU</th>
-                                            <th>Tanggal OPD</th>
-                                            <th>No SPPD</th>
-                                            <th style="min-width: 280px;">Uraian</th>
-                                            <th>Rekening Asal</th>
-                                            <th>Rekening Tujuan</th>
-                                            <th class="text-end">Jumlah GU</th>
-                                            <th style="width: 145px;">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @forelse ($opdGus as $item)
-                                            @php
-                                                $ppd = $item->ppdGu;
-                                                $tglOpd = $item->tanggal_opd ?: ($item->tanggal_dba ?: $item->created_at);
-                                                $bankAsalLabel = $item->bank_asal ?: ($ppd?->bank_asal ?? '-');
-                                                $noRekAsal = $ppd?->no_rek;
-                                                $bankTujuanLabel = $item->bank_tujuan ?: ($ppd?->bank_tujuan ?? '-');
-                                                $noRekTujuan = $item->no_rek_tujuan ?: $ppd?->no_rek_tujuan;
-                                                $opdPayload = [
-                                                    'id' => $item->id,
-                                                    'update_url' => route('opd-gu.update', $item->id),
-                                                    'nomor' => $ppd?->nomor ?: '-',
-                                                    'uraian' => $ppd?->uraian ?: '',
-                                                    'rekening_asal_label' => trim($bankAsalLabel . ($noRekAsal && $noRekAsal !== '-' ? ' (' . $noRekAsal . ')' : '')),
-                                                    'rekening_tujuan_label' => trim($bankTujuanLabel . ($noRekTujuan && $noRekTujuan !== '-' ? ' (' . $noRekTujuan . ')' : '')),
-                                                    'jumlah' => (string) ((int) round((float) $item->jumlah)),
-                                                    'no_opd' => $item->nomor ?? '',
-                                                    'tanggal_opd' => $tglOpd ? \Carbon\Carbon::parse($tglOpd)->format('Y-m-d') : $defaultTanggalSppd,
-                                                    'nomor_dba' => $item->nomor_dba ?? '',
-                                                    'tanggal_dba' => $item->tanggal_dba ? \Carbon\Carbon::parse($item->tanggal_dba)->format('Y-m-d') : '',
-                                                ];
-                                            @endphp
-                                            <tr>
-                                                <td class="text-nowrap"><code>{{ $item->nomor ?: '-' }}</code></td>
-                                                <td class="text-nowrap">{{ $tglOpd ? \Carbon\Carbon::parse($tglOpd)->locale('id')->translatedFormat('d F Y') : '-' }}</td>
-                                                <td class="text-nowrap"><code>{{ $ppd?->nomor ?: '-' }}</code></td>
-                                                <td>
-                                                    <div>{{ $ppd?->uraian ?: '-' }}</div>
-                                                    @if (!empty($ppd?->keterangan))
-                                                        <small class="text-muted">{{ $ppd->keterangan }}</small>
-                                                    @endif
-                                                </td>
-                                                <td>
-                                                    <div>{{ $bankAsalLabel }}</div>
-                                                    @if (!empty($noRekAsal) && $noRekAsal !== '-')
-                                                        <small class="text-muted">{{ $noRekAsal }}</small>
-                                                    @endif
-                                                </td>
-                                                <td>
-                                                    <div>{{ $bankTujuanLabel }}</div>
-                                                    @if (!empty($noRekTujuan) && $noRekTujuan !== '-')
-                                                        <small class="text-muted">{{ $noRekTujuan }}</small>
-                                                    @endif
-                                                </td>
-                                                <td class="text-end text-nowrap fw-semibold">Rp {{ number_format($item->jumlah, 0, ',', '.') }}</td>
-                                                <td>
-                                                    <div class="d-flex gap-1 flex-nowrap">
-                                                        @if(Auth::user()->hasRole('Kepala Puskesmas') && !$item->spdGu)
-                                                        <button type="button"
-                                                            class="btn btn-sm btn-info proses-spd-gu-btn"
-                                                            data-record='@json($opdPayload)'
-                                                            title="Proses ke SPD-GU">
-                                                            <i class="ri-arrow-right-circle-line"></i> SPD
-                                                        </button>
-                                                        @endif
-                                                        <a href="{{ route('opd-gu.unduh-surat', $item->id) }}" class="btn btn-sm btn-success" title="Unduh">
-                                                            <i class="ri-file-download-line"></i>
-                                                        </a>
-                                                        @if(Auth::user()->hasRole('Pejabat Keuangan') && !$item->spdGu)
-                                                        <button type="button"
-                                                            class="btn btn-sm btn-warning edit-opd-gu-btn"
-                                                            data-record='@json($opdPayload)'
-                                                            title="Edit OPD-GU">
-                                                            <i class="ri-edit-box-line"></i>
-                                                        </button>
-                                                        <form action="{{ route('opd-gu.destroy', $item->id) }}" method="POST" class="d-inline" data-confirm-delete data-confirm-message="Kembalikan pengajuan ini ke PPD-GU?">
-                                                            @csrf @method('DELETE')
-                                                            <button type="submit" class="btn btn-sm btn-danger" title="Hapus OPD-GU"><i class="ri-delete-bin-2-line"></i></button>
-                                                        </form>
-                                                        @endif
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        @empty
-                                            <tr><td colspan="8" class="text-center">Data OPD-GU belum tersedia.</td></tr>
-                                        @endforelse
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        {{-- ==================== TAB SPD-GU ==================== --}}
-                        <div class="tab-pane fade {{ request('tab') === 'spd' ? 'show active' : '' }}" id="pane-spd" role="tabpanel">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="mb-0 fw-bold">Surat Pencairan Dana GU</h6>
-                            </div>
-                            <div class="table-responsive">
-                                <table class="table table-striped table-bordered table-sm align-middle">
-                                    <thead class="table-dark">
-                                        <tr>
-                                            <th>No SPD-GU</th>
-                                            <th>Tanggal SPD</th>
-                                            <th>No OPD-GU</th>
-                                            <th style="min-width: 280px;">Uraian</th>
-                                            <th>Rekening Asal</th>
-                                            <th>Rekening Tujuan</th>
-                                            <th class="text-end">Jumlah GU</th>
-                                            <th style="width: 120px;">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @forelse ($spdGus as $item)
-                                            @php
-                                                $opd = $item->opdGu;
-                                                $ppd = $opd?->ppdGu;
-                                                $tglSpd = $item->tanggal_spd ?: ($item->tanggal_dba ?: $item->created_at);
-                                                $bankAsalLabel = $item->bank_asal ?: ($ppd?->bank_asal ?? '-');
-                                                $noRekAsal = $ppd?->no_rek;
-                                                $bankTujuanLabel = $item->bank_tujuan ?: ($ppd?->bank_tujuan ?? '-');
-                                                $noRekTujuan = $item->no_rek_tujuan ?: $ppd?->no_rek_tujuan;
-                                                $spdPayload = [
-                                                    'id' => $item->id,
-                                                    'update_url' => route('spd-gu.update', $item->id),
-                                                    'uraian' => $ppd?->uraian ?: '',
-                                                    'rekening_asal_label' => trim($bankAsalLabel . ($noRekAsal && $noRekAsal !== '-' ? ' (' . $noRekAsal . ')' : '')),
-                                                    'rekening_tujuan_label' => trim($bankTujuanLabel . ($noRekTujuan && $noRekTujuan !== '-' ? ' (' . $noRekTujuan . ')' : '')),
-                                                    'jumlah' => (string) ((int) round((float) $item->jumlah)),
-                                                    'no_opd' => $opd?->nomor ?: '-',
-                                                    'no_spd' => $item->nomor ?? '',
-                                                    'tanggal_spd' => $tglSpd ? \Carbon\Carbon::parse($tglSpd)->format('Y-m-d') : $defaultTanggalSppd,
-                                                ];
-                                            @endphp
-                                            <tr>
-                                                <td class="text-nowrap"><code>{{ $item->nomor ?: '-' }}</code></td>
-                                                <td class="text-nowrap">{{ $tglSpd ? \Carbon\Carbon::parse($tglSpd)->locale('id')->translatedFormat('d F Y') : '-' }}</td>
-                                                <td class="text-nowrap"><code>{{ $opd?->nomor ?: '-' }}</code></td>
-                                                <td>
-                                                    <div>{{ $ppd?->uraian ?: '-' }}</div>
-                                                    @if (!empty($ppd?->keterangan))
-                                                        <small class="text-muted">{{ $ppd->keterangan }}</small>
-                                                    @endif
-                                                </td>
-                                                <td>
-                                                    <div>{{ $bankAsalLabel }}</div>
-                                                    @if (!empty($noRekAsal) && $noRekAsal !== '-')
-                                                        <small class="text-muted">{{ $noRekAsal }}</small>
-                                                    @endif
-                                                </td>
-                                                <td>
-                                                    <div>{{ $bankTujuanLabel }}</div>
-                                                    @if (!empty($noRekTujuan) && $noRekTujuan !== '-')
-                                                        <small class="text-muted">{{ $noRekTujuan }}</small>
-                                                    @endif
-                                                </td>
-                                                <td class="text-end text-nowrap fw-semibold">Rp {{ number_format($item->jumlah, 0, ',', '.') }}</td>
-                                                <td>
-                                                    <div class="d-flex gap-1 flex-nowrap">
-                                                        <a href="{{ route('spd-gu.unduh-surat', $item->id) }}" class="btn btn-sm btn-success" title="Unduh">
-                                                            <i class="ri-file-download-line"></i>
-                                                        </a>
-                                                        @if(Auth::user()->hasRole('Kepala Puskesmas'))
-                                                        <button type="button"
-                                                            class="btn btn-sm btn-warning edit-spd-gu-btn"
-                                                            data-record='@json($spdPayload)'
-                                                            title="Edit SPD-GU">
-                                                            <i class="ri-edit-box-line"></i>
-                                                        </button>
-                                                        <form action="{{ route('spd-gu.destroy', $item->id) }}" method="POST" class="d-inline" data-confirm-delete data-confirm-message="Kembalikan pengajuan ini ke OPD-GU?">
-                                                            @csrf @method('DELETE')
-                                                            <button type="submit" class="btn btn-sm btn-danger" title="Hapus SPD-GU"><i class="ri-delete-bin-2-line"></i></button>
-                                                        </form>
-                                                        @endif
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        @empty
-                                            <tr><td colspan="8" class="text-center">Data SPD-GU belum tersedia.</td></tr>
-                                        @endforelse
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                    </div>{{-- end tab-content --}}
                 </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- 3 Rekening Balance Cards --}}
+    <div class="row g-3 mb-3">
+        @foreach ($rekeningCards as $card)
+            <div class="col-md-4">
+                <div class="card h-100 mb-0">
+                    <div class="card-body py-3">
+                        <div class="small fw-semibold text-muted">{{ $card['title'] }}</div>
+                        <div class="small text-muted mb-1">{{ $card['subtitle'] }}</div>
+                        <div class="fs-5 fw-bold">Rp {{ number_format($card['saldo'], 0, ',', '.') }}</div>
+                    </div>
+                </div>
+            </div>
+        @endforeach
+    </div>
+
+    {{-- Stage Tables --}}
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="tab-content" id="tabPencairanGuContent">
+
+                {{-- ==================== TAB SPPD (PPD-GU) ==================== --}}
+                <div class="tab-pane fade {{ $activeTab === 'ppd' ? 'show active' : '' }}" id="pane-ppd" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-sm align-middle mb-0 gu-filter-table">
+                            <thead class="border-bottom bg-light-subtle">
+                                <tr class="small text-muted">
+                                    <th class="ps-3">No SPPD</th>
+                                    <th>Tanggal SPPD</th>
+                                    <th style="min-width: 280px;">Uraian</th>
+                                    <th>Rekening Asal</th>
+                                    <th>Rekening Tujuan</th>
+                                    <th class="text-end text-primary">Jumlah GU</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="pe-3" style="width: 145px;">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($ppdGus as $item)
+                                    @php
+                                        $opd = $item->opdGu;
+                                        $spd = $opd?->spdGu;
+                                        $statusLabel = $spd ? 'SPD' : ($opd ? 'OPD' : 'SPPD');
+                                        $statusBadge = $spd ? 'bg-success-subtle text-success' : ($opd ? 'bg-info-subtle text-info' : 'bg-secondary-subtle text-secondary');
+                                        $tglSppd = $item->tanggal_sppd ?: $item->tanggal_sk;
+                                        $rekAsalVal = $item->rekening_asal_id
+                                            ? 'id:' . $item->rekening_asal_id
+                                            : ($item->bank_asal ? 'jenis:' . $item->bank_asal : '');
+                                        $rekTujuanVal = $item->rekening_tujuan_id
+                                            ? 'id:' . $item->rekening_tujuan_id
+                                            : ($item->bank_tujuan ? 'jenis:' . $item->bank_tujuan : '');
+
+                                        $editPayload = [
+                                            'id' => $item->id,
+                                            'update_url' => route('ppd-gu.update', $item->id),
+                                            'nomor' => $item->nomor,
+                                            'uraian' => $item->uraian ?: '',
+                                            'rekening_asal' => $rekAsalVal,
+                                            'rekening_asal_label' => trim(($item->bank_asal ?? '') . ($item->no_rek && $item->no_rek !== '-' ? ' (' . $item->no_rek . ')' : '')),
+                                            'rekening_tujuan' => $rekTujuanVal,
+                                            'rekening_tujuan_label' => trim(($item->bank_tujuan ?? '') . ($item->no_rek_tujuan && $item->no_rek_tujuan !== '-' ? ' (' . $item->no_rek_tujuan . ')' : '')),
+                                            'jumlah' => (string) ((int) round((float) $item->jumlah)),
+                                            'tanggal_sppd' => $tglSppd ? \Carbon\Carbon::parse($tglSppd)->format('Y-m-d') : $defaultTanggalSppd,
+                                            'keterangan' => $item->keterangan ?? '',
+                                        ];
+                                        $prosesOpdPayload = array_merge($editPayload, [
+                                            'no_opd' => '',
+                                            'tanggal_opd' => $defaultTanggalSppd,
+                                            'nomor_dba' => '',
+                                            'tanggal_dba' => '',
+                                        ]);
+                                    @endphp
+                                    <tr class="gu-data-row">
+                                        <td class="ps-3 text-nowrap"><code>{{ $item->nomor }}</code></td>
+                                        <td class="text-nowrap">{{ $tglSppd ? \Carbon\Carbon::parse($tglSppd)->locale('id')->translatedFormat('d F Y') : '-' }}</td>
+                                        <td>
+                                            <div>{{ $item->uraian ?: '-' }}</div>
+                                            @if (!empty($item->keterangan))
+                                                <small class="text-muted">{{ $item->keterangan }}</small>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <div>{{ $item->bank_asal ?: '-' }}</div>
+                                            @if (!empty($item->no_rek) && $item->no_rek !== '-')
+                                                <small class="text-muted">{{ $item->no_rek }}</small>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <div>{{ $item->bank_tujuan ?: '-' }}</div>
+                                            @if (!empty($item->no_rek_tujuan) && $item->no_rek_tujuan !== '-')
+                                                <small class="text-muted">{{ $item->no_rek_tujuan }}</small>
+                                            @endif
+                                        </td>
+                                        <td class="text-end text-nowrap fw-semibold">Rp {{ number_format($item->jumlah, 0, ',', '.') }}</td>
+                                        <td class="text-center">
+                                            <span class="badge {{ $statusBadge }}">{{ $statusLabel }}</span>
+                                        </td>
+                                        <td class="pe-3">
+                                            <div class="d-flex gap-1 flex-nowrap">
+                                                <a href="{{ route('ppd-gu.unduh-surat', $item->id) }}" class="btn btn-sm btn-success" title="Unduh">
+                                                    <i class="ri-file-download-line"></i>
+                                                </a>
+                                                @if(Auth::user()->hasRole('Bendahara Pengeluaran') && !$opd)
+                                                <button type="button"
+                                                    class="btn btn-sm btn-warning edit-ppd-gu-btn"
+                                                    data-record='@json($editPayload)'
+                                                    title="Edit">
+                                                    <i class="ri-edit-box-line"></i>
+                                                </button>
+                                                <form action="{{ route('ppd-gu.destroy', $item->id) }}" method="POST" class="d-inline" data-confirm-delete data-confirm-message="Yakin ingin menghapus?">
+                                                    @csrf @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus"><i class="ri-delete-bin-2-line"></i></button>
+                                                </form>
+                                                @endif
+                                                @if(Auth::user()->hasRole('Pejabat Keuangan') && !$opd)
+                                                <button type="button"
+                                                    class="btn btn-sm btn-info proses-opd-gu-btn"
+                                                    data-record='@json($prosesOpdPayload)'
+                                                    title="Proses ke OPD-GU">
+                                                    <i class="ri-arrow-right-circle-line"></i> OPD
+                                                </button>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="8" class="text-center py-4 text-muted">Belum ada data GU untuk periode ini.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {{-- ==================== TAB OPD (OPD-GU) ==================== --}}
+                <div class="tab-pane fade {{ $activeTab === 'opd' ? 'show active' : '' }}" id="pane-opd" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-sm align-middle mb-0 gu-filter-table">
+                            <thead class="border-bottom bg-light-subtle">
+                                <tr class="small text-muted">
+                                    <th class="ps-3">No OPD-GU</th>
+                                    <th>Tanggal OPD</th>
+                                    <th>No SPPD</th>
+                                    <th style="min-width: 280px;">Uraian</th>
+                                    <th>Rekening Asal</th>
+                                    <th>Rekening Tujuan</th>
+                                    <th class="text-end text-primary">Jumlah GU</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="pe-3" style="width: 145px;">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($opdGus as $item)
+                                    @php
+                                        $ppd = $item->ppdGu;
+                                        $spd = $item->spdGu;
+                                        $tglOpd = $item->tanggal_opd ?: ($item->tanggal_dba ?: $item->created_at);
+                                        $bankAsalLabel = $item->bank_asal ?: ($ppd?->bank_asal ?? '-');
+                                        $noRekAsal = $ppd?->no_rek;
+                                        $bankTujuanLabel = $item->bank_tujuan ?: ($ppd?->bank_tujuan ?? '-');
+                                        $noRekTujuan = $item->no_rek_tujuan ?: $ppd?->no_rek_tujuan;
+                                        $opdPayload = [
+                                            'id' => $item->id,
+                                            'update_url' => route('opd-gu.update', $item->id),
+                                            'nomor' => $ppd?->nomor ?: '-',
+                                            'uraian' => $ppd?->uraian ?: '',
+                                            'rekening_asal_label' => trim($bankAsalLabel . ($noRekAsal && $noRekAsal !== '-' ? ' (' . $noRekAsal . ')' : '')),
+                                            'rekening_tujuan_label' => trim($bankTujuanLabel . ($noRekTujuan && $noRekTujuan !== '-' ? ' (' . $noRekTujuan . ')' : '')),
+                                            'jumlah' => (string) ((int) round((float) $item->jumlah)),
+                                            'no_opd' => $item->nomor ?? '',
+                                            'tanggal_opd' => $tglOpd ? \Carbon\Carbon::parse($tglOpd)->format('Y-m-d') : $defaultTanggalSppd,
+                                            'nomor_dba' => $item->nomor_dba ?? '',
+                                            'tanggal_dba' => $item->tanggal_dba ? \Carbon\Carbon::parse($item->tanggal_dba)->format('Y-m-d') : '',
+                                        ];
+                                    @endphp
+                                    <tr class="gu-data-row">
+                                        <td class="ps-3 text-nowrap"><code>{{ $item->nomor ?: '-' }}</code></td>
+                                        <td class="text-nowrap">{{ $tglOpd ? \Carbon\Carbon::parse($tglOpd)->locale('id')->translatedFormat('d F Y') : '-' }}</td>
+                                        <td class="text-nowrap"><code>{{ $ppd?->nomor ?: '-' }}</code></td>
+                                        <td>
+                                            <div>{{ $ppd?->uraian ?: '-' }}</div>
+                                            @if (!empty($ppd?->keterangan))
+                                                <small class="text-muted">{{ $ppd->keterangan }}</small>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <div>{{ $bankAsalLabel }}</div>
+                                            @if (!empty($noRekAsal) && $noRekAsal !== '-')
+                                                <small class="text-muted">{{ $noRekAsal }}</small>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <div>{{ $bankTujuanLabel }}</div>
+                                            @if (!empty($noRekTujuan) && $noRekTujuan !== '-')
+                                                <small class="text-muted">{{ $noRekTujuan }}</small>
+                                            @endif
+                                        </td>
+                                        <td class="text-end text-nowrap fw-semibold">Rp {{ number_format($item->jumlah, 0, ',', '.') }}</td>
+                                        <td class="text-center">
+                                            <span class="badge {{ $spd ? 'bg-success-subtle text-success' : 'bg-info-subtle text-info' }}">
+                                                {{ $spd ? 'SPD' : 'OPD' }}
+                                            </span>
+                                        </td>
+                                        <td class="pe-3">
+                                            <div class="d-flex gap-1 flex-nowrap">
+                                                @if(Auth::user()->hasRole('Kepala Puskesmas') && !$spd)
+                                                <button type="button"
+                                                    class="btn btn-sm btn-info proses-spd-gu-btn"
+                                                    data-record='@json($opdPayload)'
+                                                    title="Proses ke SPD-GU">
+                                                    <i class="ri-arrow-right-circle-line"></i> SPD
+                                                </button>
+                                                @endif
+                                                <a href="{{ route('opd-gu.unduh-surat', $item->id) }}" class="btn btn-sm btn-success" title="Unduh">
+                                                    <i class="ri-file-download-line"></i>
+                                                </a>
+                                                @if(Auth::user()->hasRole('Pejabat Keuangan') && !$spd)
+                                                <button type="button"
+                                                    class="btn btn-sm btn-warning edit-opd-gu-btn"
+                                                    data-record='@json($opdPayload)'
+                                                    title="Edit OPD-GU">
+                                                    <i class="ri-edit-box-line"></i>
+                                                </button>
+                                                <form action="{{ route('opd-gu.destroy', $item->id) }}" method="POST" class="d-inline" data-confirm-delete data-confirm-message="Kembalikan pengajuan ini ke PPD-GU?">
+                                                    @csrf @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus OPD-GU"><i class="ri-delete-bin-2-line"></i></button>
+                                                </form>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="9" class="text-center py-4 text-muted">Belum ada data OPD-GU untuk periode ini.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {{-- ==================== TAB SPD (SPD-GU) ==================== --}}
+                <div class="tab-pane fade {{ $activeTab === 'spd' ? 'show active' : '' }}" id="pane-spd" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-sm align-middle mb-0 gu-filter-table">
+                            <thead class="border-bottom bg-light-subtle">
+                                <tr class="small text-muted">
+                                    <th class="ps-3">No SPD-GU</th>
+                                    <th>Tanggal SPD</th>
+                                    <th>No OPD-GU</th>
+                                    <th style="min-width: 280px;">Uraian</th>
+                                    <th>Rekening Asal</th>
+                                    <th>Rekening Tujuan</th>
+                                    <th class="text-end text-primary">Jumlah GU</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="pe-3" style="width: 120px;">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($spdGus as $item)
+                                    @php
+                                        $opd = $item->opdGu;
+                                        $ppd = $opd?->ppdGu;
+                                        $tglSpd = $item->tanggal_spd ?: ($item->tanggal_dba ?: $item->created_at);
+                                        $bankAsalLabel = $item->bank_asal ?: ($ppd?->bank_asal ?? '-');
+                                        $noRekAsal = $ppd?->no_rek;
+                                        $bankTujuanLabel = $item->bank_tujuan ?: ($ppd?->bank_tujuan ?? '-');
+                                        $noRekTujuan = $item->no_rek_tujuan ?: $ppd?->no_rek_tujuan;
+                                        $spdPayload = [
+                                            'id' => $item->id,
+                                            'update_url' => route('spd-gu.update', $item->id),
+                                            'uraian' => $ppd?->uraian ?: '',
+                                            'rekening_asal_label' => trim($bankAsalLabel . ($noRekAsal && $noRekAsal !== '-' ? ' (' . $noRekAsal . ')' : '')),
+                                            'rekening_tujuan_label' => trim($bankTujuanLabel . ($noRekTujuan && $noRekTujuan !== '-' ? ' (' . $noRekTujuan . ')' : '')),
+                                            'jumlah' => (string) ((int) round((float) $item->jumlah)),
+                                            'no_opd' => $opd?->nomor ?: '-',
+                                            'no_spd' => $item->nomor ?? '',
+                                            'tanggal_spd' => $tglSpd ? \Carbon\Carbon::parse($tglSpd)->format('Y-m-d') : $defaultTanggalSppd,
+                                        ];
+                                    @endphp
+                                    <tr class="gu-data-row">
+                                        <td class="ps-3 text-nowrap"><code>{{ $item->nomor ?: '-' }}</code></td>
+                                        <td class="text-nowrap">{{ $tglSpd ? \Carbon\Carbon::parse($tglSpd)->locale('id')->translatedFormat('d F Y') : '-' }}</td>
+                                        <td class="text-nowrap"><code>{{ $opd?->nomor ?: '-' }}</code></td>
+                                        <td>
+                                            <div>{{ $ppd?->uraian ?: '-' }}</div>
+                                            @if (!empty($ppd?->keterangan))
+                                                <small class="text-muted">{{ $ppd->keterangan }}</small>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <div>{{ $bankAsalLabel }}</div>
+                                            @if (!empty($noRekAsal) && $noRekAsal !== '-')
+                                                <small class="text-muted">{{ $noRekAsal }}</small>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <div>{{ $bankTujuanLabel }}</div>
+                                            @if (!empty($noRekTujuan) && $noRekTujuan !== '-')
+                                                <small class="text-muted">{{ $noRekTujuan }}</small>
+                                            @endif
+                                        </td>
+                                        <td class="text-end text-nowrap fw-semibold">Rp {{ number_format($item->jumlah, 0, ',', '.') }}</td>
+                                        <td class="text-center">
+                                            <span class="badge bg-success-subtle text-success">SPD</span>
+                                        </td>
+                                        <td class="pe-3">
+                                            <div class="d-flex gap-1 flex-nowrap">
+                                                <a href="{{ route('spd-gu.unduh-surat', $item->id) }}" class="btn btn-sm btn-success" title="Unduh">
+                                                    <i class="ri-file-download-line"></i>
+                                                </a>
+                                                @if(Auth::user()->hasRole('Kepala Puskesmas'))
+                                                <button type="button"
+                                                    class="btn btn-sm btn-warning edit-spd-gu-btn"
+                                                    data-record='@json($spdPayload)'
+                                                    title="Edit SPD-GU">
+                                                    <i class="ri-edit-box-line"></i>
+                                                </button>
+                                                <form action="{{ route('spd-gu.destroy', $item->id) }}" method="POST" class="d-inline" data-confirm-delete data-confirm-message="Kembalikan pengajuan ini ke OPD-GU?">
+                                                    @csrf @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus SPD-GU"><i class="ri-delete-bin-2-line"></i></button>
+                                                </form>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="9" class="text-center py-4 text-muted">Belum ada data SPD-GU untuk periode ini.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
             </div>
         </div>
     </div>
@@ -396,7 +464,7 @@
                                 <h5 class="modal-title mb-0" id="modalPpdGuTitle">
                                     {{ old('_editing_id') ? 'Edit Ganti Uang (GU)' : 'Tambah Ganti Uang (GU)' }}
                                 </h5>
-                                <small class="text-muted">{{ Auth::user()->upt }} - Tahun {{ $tahunAktif }}</small>
+                                <small class="text-muted">{{ $selectedUnit?->nama ?: Auth::user()->upt }} - Tahun {{ $tahunAktif }}</small>
                             </div>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
@@ -518,7 +586,7 @@
                             </span>
                             <div>
                                 <h5 class="modal-title mb-0" id="modalOpdGuTitle">Proses Otorisasi (OPD-GU)</h5>
-                                <small class="text-muted">{{ Auth::user()->upt }} - Tahun {{ $tahunAktif }}</small>
+                                <small class="text-muted">{{ $selectedUnit?->nama ?: Auth::user()->upt }} - Tahun {{ $tahunAktif }}</small>
                             </div>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
@@ -582,7 +650,7 @@
                             </span>
                             <div>
                                 <h5 class="modal-title mb-0" id="modalSpdGuTitle">Proses Pencairan (SPD-GU)</h5>
-                                <small class="text-muted">{{ Auth::user()->upt }} - Tahun {{ $tahunAktif }}</small>
+                                <small class="text-muted">{{ $selectedUnit?->nama ?: Auth::user()->upt }} - Tahun {{ $tahunAktif }}</small>
                             </div>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
@@ -624,6 +692,23 @@
     <script>
         (function () {
             'use strict';
+
+            // Stage tab pill active style sync & live search filter
+            document.querySelectorAll('#guStageTabs button[data-bs-toggle="tab"]').forEach((btn) => {
+                btn.addEventListener('shown.bs.tab', () => {
+                    document.querySelectorAll('#guStageTabs button').forEach((b) => {
+                        b.classList.toggle('btn-outline-primary', b === btn);
+                        b.classList.toggle('btn-outline-secondary', b !== btn);
+                    });
+                });
+            });
+
+            document.getElementById('gu-search-input')?.addEventListener('input', function () {
+                const q = this.value.trim().toLowerCase();
+                document.querySelectorAll('.gu-filter-table tbody tr.gu-data-row').forEach((tr) => {
+                    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+                });
+            });
 
             const modalEl = document.getElementById('modalPpdGu');
             const modalTitle = document.getElementById('modalPpdGuTitle');

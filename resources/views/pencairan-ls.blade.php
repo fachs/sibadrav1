@@ -143,13 +143,13 @@
                         <table class="table table-hover table-sm align-middle mb-0 ls-filter-table">
                             <thead class="border-bottom bg-light-subtle">
                                 <tr class="small text-muted">
-                                    <th class="ps-3" style="width: 145px;">Aksi</th>
-                                    <th>No SPPD</th>
+                                    <th class="ps-3">No SPPD</th>
                                     <th>Tanggal</th>
                                     <th style="min-width: 240px;">Rekanan</th>
                                     <th style="min-width: 260px;">Kode Rekening</th>
                                     <th class="text-end text-primary">Jumlah</th>
-                                    <th class="text-center pe-3">Status</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="pe-3" style="width: 145px;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -195,28 +195,7 @@
                                         ];
                                     @endphp
                                     <tr class="ls-data-row">
-                                        <td class="ps-3">
-                                            <div class="d-flex gap-1 flex-nowrap">
-                                                <a href="{{ route('ppd-ls.unduh-surat', $item->id) }}" class="btn btn-sm btn-success" title="Unduh SPPD-LS">
-                                                    <i class="ri-file-download-line"></i>
-                                                </a>
-                                                @if(Auth::user()->hasRole('PPTK') && !$opd)
-                                                <button type="button" class="btn btn-sm btn-warning edit-ppd-ls-btn" data-record='@json($editPayload)' title="Edit">
-                                                    <i class="ri-edit-box-line"></i>
-                                                </button>
-                                                <form action="{{ route('ppd-ls.destroy', $item->id) }}" method="POST" class="d-inline" data-confirm-delete data-confirm-message="Yakin ingin menghapus pengajuan LS ini?">
-                                                    @csrf @method('DELETE')
-                                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus"><i class="ri-delete-bin-2-line"></i></button>
-                                                </form>
-                                                @endif
-                                                @if(Auth::user()->hasRole('Pejabat Keuangan') && !$opd)
-                                                <button type="button" class="btn btn-sm btn-info proses-opd-ls-btn" data-record='@json($prosesOpdPayload)' title="Proses ke OPD-LS">
-                                                    <i class="ri-arrow-right-circle-line"></i> OPD
-                                                </button>
-                                                @endif
-                                            </div>
-                                        </td>
-                                        <td class="text-nowrap"><code>{{ $item->nomor }}</code></td>
+                                        <td class="ps-3 text-nowrap"><code>{{ $item->nomor }}</code></td>
                                         <td class="text-nowrap">{{ $tglBayar ? \Carbon\Carbon::parse($tglBayar)->locale('id')->translatedFormat('d F Y') : '-' }}</td>
                                         <td>
                                             <div class="fw-semibold">{{ $rekananNama }}</div>
@@ -239,8 +218,29 @@
                                                 <small class="text-muted">Pot: Rp {{ number_format($item->potongan, 0, ',', '.') }} | Netto: Rp {{ number_format($item->jumlah_akhir, 0, ',', '.') }}</small>
                                             @endif
                                         </td>
-                                        <td class="text-center pe-3">
+                                        <td class="text-center">
                                             <span class="badge {{ $statusBadge }}">{{ $statusLabel }}</span>
+                                        </td>
+                                        <td class="pe-3">
+                                            <div class="d-flex gap-1 flex-nowrap">
+                                                <a href="{{ route('ppd-ls.unduh-surat', $item->id) }}" class="btn btn-sm btn-success" title="Unduh SPPD-LS">
+                                                    <i class="ri-file-download-line"></i>
+                                                </a>
+                                                @if(Auth::user()->hasRole('PPTK') && !$opd)
+                                                <button type="button" class="btn btn-sm btn-warning edit-ppd-ls-btn" data-record='@json($editPayload)' title="Edit">
+                                                    <i class="ri-edit-box-line"></i>
+                                                </button>
+                                                <form action="{{ route('ppd-ls.destroy', $item->id) }}" method="POST" class="d-inline" data-confirm-delete data-confirm-message="Yakin ingin menghapus pengajuan LS ini?">
+                                                    @csrf @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus"><i class="ri-delete-bin-2-line"></i></button>
+                                                </form>
+                                                @endif
+                                                @if(Auth::user()->hasRole('Pejabat Keuangan') && !$opd)
+                                                <button type="button" class="btn btn-sm btn-info proses-opd-ls-btn" data-record='@json($prosesOpdPayload)' title="Proses ke OPD-LS">
+                                                    <i class="ri-arrow-right-circle-line"></i> OPD
+                                                </button>
+                                                @endif
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty
@@ -257,14 +257,14 @@
                         <table class="table table-hover table-sm align-middle mb-0 ls-filter-table">
                             <thead class="border-bottom bg-light-subtle">
                                 <tr class="small text-muted">
-                                    <th class="ps-3" style="width: 145px;">Aksi</th>
-                                    <th>No OPD-LS</th>
+                                    <th class="ps-3">No OPD-LS</th>
                                     <th>Tanggal OPD</th>
                                     <th>No SPPD</th>
                                     <th style="min-width: 240px;">Rekanan</th>
                                     <th style="min-width: 260px;">Kode Rekening</th>
                                     <th class="text-end text-primary">Jumlah</th>
-                                    <th class="text-center pe-3">Status</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="pe-3" style="width: 145px;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -289,7 +289,28 @@
                                         ];
                                     @endphp
                                     <tr class="ls-data-row">
-                                        <td class="ps-3">
+                                        <td class="ps-3 text-nowrap"><code>{{ $item->nomor ?: '-' }}</code></td>
+                                        <td class="text-nowrap">{{ $tglOpd ? \Carbon\Carbon::parse($tglOpd)->locale('id')->translatedFormat('d F Y') : '-' }}</td>
+                                        <td class="text-nowrap"><code>{{ $ppd?->nomor ?: '-' }}</code></td>
+                                        <td>{{ $rekananNama }}</td>
+                                        <td>
+                                            @if (!empty($ppd?->kode_rekening))
+                                                <div><code>{{ $ppd->kode_rekening }}</code></div>
+                                            @endif
+                                            <div>{{ $ppd?->uraian ?: '-' }}</div>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <div class="fw-semibold">Rp {{ number_format($item->jumlah, 0, ',', '.') }}</div>
+                                            @if (($item->potongan ?? 0) > 0)
+                                                <small class="text-muted">Pot: Rp {{ number_format($item->potongan, 0, ',', '.') }} | Netto: Rp {{ number_format($item->jumlah_akhir, 0, ',', '.') }}</small>
+                                            @endif
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge {{ $spd ? 'bg-success-subtle text-success' : 'bg-info-subtle text-info' }}">
+                                                {{ $spd ? 'SPD' : 'OPD' }}
+                                            </span>
+                                        </td>
+                                        <td class="pe-3">
                                             <div class="d-flex gap-1 flex-nowrap">
                                                 @if(Auth::user()->hasRole('Kepala Puskesmas') && !$spd)
                                                 <button type="button" class="btn btn-sm btn-info proses-spd-ls-btn" data-record='@json($opdPayload)' title="Proses ke SPD-LS">
@@ -310,27 +331,6 @@
                                                 @endif
                                             </div>
                                         </td>
-                                        <td class="text-nowrap"><code>{{ $item->nomor ?: '-' }}</code></td>
-                                        <td class="text-nowrap">{{ $tglOpd ? \Carbon\Carbon::parse($tglOpd)->locale('id')->translatedFormat('d F Y') : '-' }}</td>
-                                        <td class="text-nowrap"><code>{{ $ppd?->nomor ?: '-' }}</code></td>
-                                        <td>{{ $rekananNama }}</td>
-                                        <td>
-                                            @if (!empty($ppd?->kode_rekening))
-                                                <div><code>{{ $ppd->kode_rekening }}</code></div>
-                                            @endif
-                                            <div>{{ $ppd?->uraian ?: '-' }}</div>
-                                        </td>
-                                        <td class="text-end text-nowrap">
-                                            <div class="fw-semibold">Rp {{ number_format($item->jumlah, 0, ',', '.') }}</div>
-                                            @if (($item->potongan ?? 0) > 0)
-                                                <small class="text-muted">Pot: Rp {{ number_format($item->potongan, 0, ',', '.') }} | Netto: Rp {{ number_format($item->jumlah_akhir, 0, ',', '.') }}</small>
-                                            @endif
-                                        </td>
-                                        <td class="text-center pe-3">
-                                            <span class="badge {{ $spd ? 'bg-success-subtle text-success' : 'bg-info-subtle text-info' }}">
-                                                {{ $spd ? 'SPD' : 'OPD' }}
-                                            </span>
-                                        </td>
                                     </tr>
                                 @empty
                                     <tr><td colspan="8" class="text-center py-4 text-muted">Belum ada data OPD-LS untuk periode ini.</td></tr>
@@ -346,14 +346,14 @@
                         <table class="table table-hover table-sm align-middle mb-0 ls-filter-table">
                             <thead class="border-bottom bg-light-subtle">
                                 <tr class="small text-muted">
-                                    <th class="ps-3" style="width: 120px;">Aksi</th>
-                                    <th>No SPD-LS</th>
+                                    <th class="ps-3">No SPD-LS</th>
                                     <th>Tanggal SPD</th>
                                     <th>No OPD-LS</th>
                                     <th style="min-width: 240px;">Rekanan</th>
                                     <th style="min-width: 260px;">Kode Rekening</th>
                                     <th class="text-end text-primary">Jumlah</th>
-                                    <th class="text-center pe-3">Status</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="pe-3" style="width: 120px;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -376,23 +376,7 @@
                                         ];
                                     @endphp
                                     <tr class="ls-data-row">
-                                        <td class="ps-3">
-                                            <div class="d-flex gap-1 flex-nowrap">
-                                                <a href="{{ route('spd-ls.unduh-surat', $item->id) }}" class="btn btn-sm btn-success" title="Unduh SPD-LS">
-                                                    <i class="ri-file-download-line"></i>
-                                                </a>
-                                                @if(Auth::user()->hasRole('Kepala Puskesmas'))
-                                                <button type="button" class="btn btn-sm btn-warning edit-spd-ls-btn" data-record='@json($spdPayload)' title="Edit SPD-LS">
-                                                    <i class="ri-edit-box-line"></i>
-                                                </button>
-                                                <form action="{{ route('spd-ls.destroy', $item->id) }}" method="POST" class="d-inline" data-confirm-delete data-confirm-message="Kembalikan pengajuan ini ke OPD?">
-                                                    @csrf @method('DELETE')
-                                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus SPD-LS"><i class="ri-delete-bin-2-line"></i></button>
-                                                </form>
-                                                @endif
-                                            </div>
-                                        </td>
-                                        <td class="text-nowrap"><code>{{ $item->nomor ?: '-' }}</code></td>
+                                        <td class="ps-3 text-nowrap"><code>{{ $item->nomor ?: '-' }}</code></td>
                                         <td class="text-nowrap">{{ $tglSpd ? \Carbon\Carbon::parse($tglSpd)->locale('id')->translatedFormat('d F Y') : '-' }}</td>
                                         <td class="text-nowrap"><code>{{ $opd?->nomor ?: '-' }}</code></td>
                                         <td>{{ $rekananNama }}</td>
@@ -408,8 +392,24 @@
                                                 <small class="text-muted">Pot: Rp {{ number_format($item->potongan, 0, ',', '.') }} | Netto: Rp {{ number_format($item->jumlah_akhir, 0, ',', '.') }}</small>
                                             @endif
                                         </td>
-                                        <td class="text-center pe-3">
+                                        <td class="text-center">
                                             <span class="badge bg-success-subtle text-success">SPD</span>
+                                        </td>
+                                        <td class="pe-3">
+                                            <div class="d-flex gap-1 flex-nowrap">
+                                                <a href="{{ route('spd-ls.unduh-surat', $item->id) }}" class="btn btn-sm btn-success" title="Unduh SPD-LS">
+                                                    <i class="ri-file-download-line"></i>
+                                                </a>
+                                                @if(Auth::user()->hasRole('Kepala Puskesmas'))
+                                                <button type="button" class="btn btn-sm btn-warning edit-spd-ls-btn" data-record='@json($spdPayload)' title="Edit SPD-LS">
+                                                    <i class="ri-edit-box-line"></i>
+                                                </button>
+                                                <form action="{{ route('spd-ls.destroy', $item->id) }}" method="POST" class="d-inline" data-confirm-delete data-confirm-message="Kembalikan pengajuan ini ke OPD?">
+                                                    @csrf @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-danger" title="Hapus SPD-LS"><i class="ri-delete-bin-2-line"></i></button>
+                                                </form>
+                                                @endif
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty

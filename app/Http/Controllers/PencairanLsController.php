@@ -24,17 +24,8 @@ class PencairanLsController extends Controller
     {
         PpdLsController::ensureSchema();
 
-        $user = auth()->user();
         $tahun = TahunAnggaran::selected($request);
-        $canFilterUnit = $user->isDinasKesehatan() || $user->hasAnyRole(['Superuser', 'Perencanaan', 'Kepala Dinas', 'Sekretaris Dinas']);
-
-        $unitOptions = $canFilterUnit ? UnitBlud::orderBy('nama')->get() : collect();
-        if ($canFilterUnit) {
-            $requestedUnitId = $request->input('unit_blud_id');
-            $unitBlud = $requestedUnitId ? UnitBlud::find($requestedUnitId) : $unitOptions->first();
-        } else {
-            $unitBlud = UnitBlud::whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $user->upt))])->first();
-        }
+        [$canFilterUnit, $unitOptions, $unitBlud] = RekeningBludOptions::resolveUnitContext($request);
 
         $unitId = $unitBlud?->id;
 
@@ -97,8 +88,7 @@ class PencairanLsController extends Controller
             ])
             ->values();
 
-        // Prepare 3 bank account cards
-        $rekeningCards = $this->buildRekeningCards($unitId, $tahun, $saldoCalculator);
+        $rekeningCards = RekeningBludOptions::balanceCardsForUnit($unitId, $tahun, $saldoCalculator);
         [$rekeningSumberOptions] = RekeningBludOptions::optionsForUnit($unitId);
 
         $defaultTanggal = (int) Carbon::now('Asia/Jakarta')->year === $tahun
@@ -132,18 +122,8 @@ class PencairanLsController extends Controller
     {
         PpdLsController::ensureSchema();
 
-        $user = auth()->user();
         $tahun = TahunAnggaran::selected($request);
-        $canFilterUnit = $user->isDinasKesehatan() || $user->hasAnyRole(['Superuser', 'Perencanaan', 'Kepala Dinas', 'Sekretaris Dinas']);
-
-        if ($canFilterUnit && $request->filled('unit_blud_id')) {
-            $unitBlud = UnitBlud::findOrFail($request->input('unit_blud_id'));
-        } else {
-            $unitBlud = UnitBlud::whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $user->upt))])->first();
-            if (!$unitBlud && $canFilterUnit) {
-                $unitBlud = UnitBlud::orderBy('nama')->first();
-            }
-        }
+        [, , $unitBlud] = RekeningBludOptions::resolveUnitContext($request);
 
         $unitId = $unitBlud?->id;
         $ppdLss = $unitId
@@ -159,48 +139,5 @@ class PencairanLsController extends Controller
         $slug = \Illuminate\Support\Str::slug($unitBlud?->nama ?? 'unit');
 
         return $pdf->download("Register-LS-{$slug}-{$tahun}.pdf");
-    }
-
-    private function buildRekeningCards(?int $unitId, int $tahun, SaldoRekeningBludCalculator $saldoCalculator): array
-    {
-        $definitions = [
-            RekeningBlud::JENIS_BLUD => 'Rekening BLUD',
-            RekeningBlud::JENIS_PENERIMAAN => 'Rekening Penerimaan',
-            RekeningBlud::JENIS_PENGELUARAN => 'Rekening Pengeluaran',
-        ];
-
-        $cards = [];
-        foreach ($definitions as $jenis => $title) {
-            $cards[$jenis] = [
-                'title' => $title,
-                'subtitle' => 'Belum diatur',
-                'saldo' => 0.0,
-            ];
-        }
-
-        if (!$unitId || !Schema::hasTable('rekening_bluds')) {
-            return array_values($cards);
-        }
-
-        $mutations = [];
-        try {
-            $mutations = $saldoCalculator->mutationsForUnit($unitId, $tahun);
-        } catch (\Throwable $e) {
-            $mutations = [];
-        }
-
-        $records = RekeningBlud::where('unit_blud_id', $unitId)->orderBy('id')->get()->keyBy('jenis');
-        foreach ($definitions as $jenis => $title) {
-            $rek = $records->get($jenis);
-            if ($rek) {
-                $saldo = isset($mutations[$jenis])
-                    ? $saldoCalculator->syncRekeningSaldo($rek, $mutations[$jenis])
-                    : (float) ($rek->saldo ?? 0);
-                $cards[$jenis]['subtitle'] = trim($rek->nama_bank . ($rek->nomor_rekening ? ' - ' . $rek->nomor_rekening : ''));
-                $cards[$jenis]['saldo'] = $saldo;
-            }
-        }
-
-        return array_values($cards);
     }
 }
