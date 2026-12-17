@@ -208,6 +208,15 @@
                     </a>
                </li>
 
+               <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('lpj-pengeluaran.*') ? 'active' : '' }}" href="{{ route('lpj-pengeluaran.index') }}">
+                         <span class="nav-icon">
+                              <i class="ri-file-check-line"></i>
+                         </span>
+                         <span class="nav-text"> LPJ Pengeluaran UP/GU </span>
+                    </a>
+               </li>
+
                @if(Auth::user()->hasAnyRole(['Pejabat Keuangan', 'Bendahara Pengeluaran', 'Kepala Puskesmas', 'Superuser', 'Perencanaan', 'Kepala Dinas', 'Sekretaris Dinas']) || Auth::user()->isDinasKesehatan())
                <li class="nav-item">
                     <a class="nav-link menu-arrow" href="#sidebarBku" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarBku">

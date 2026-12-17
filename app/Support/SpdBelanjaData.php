@@ -11,7 +11,7 @@ class SpdBelanjaData
     {
         $rows = collect();
         foreach (['ls', 'gu'] as $kind) {
-            $date = ($kind === 'gu' && \Illuminate\Support\Facades\Schema::hasColumn('spd_gus', 'tanggal_spd'))
+            $date = \Illuminate\Support\Facades\Schema::hasColumn('spd_'.$kind.'s', 'tanggal_spd')
                 ? 'COALESCE(s.tanggal_spd, s.tanggal_dba, DATE(s.created_at))'
                 : 'COALESCE(s.tanggal_dba, DATE(s.created_at))';
             $query = DB::table('spd_'.$kind.'s as s')->whereNull('s.deleted_at')

@@ -24,6 +24,7 @@ use App\Http\Controllers\PpdUpController;
 use App\Http\Controllers\OpdUpController;
 use App\Http\Controllers\SpdUpController;
 use App\Http\Controllers\PencairanLsController;
+use App\Http\Controllers\RekananController;
 use App\Http\Controllers\PpdLsController;
 use App\Http\Controllers\OpdLsController;
 use App\Http\Controllers\SpdLsController;
@@ -41,6 +42,7 @@ use App\Http\Controllers\LaporanPenatausahaanController;
 use App\Http\Controllers\PencairanUpController;
 use App\Http\Controllers\PenetapanUpController;
 use App\Http\Controllers\PencairanGuController;
+use App\Http\Controllers\LpjPengeluaranController;
 /*
 |--------------------------------------------------------------------------
 | Web Routes
@@ -214,6 +216,19 @@ Route::middleware(['auth', \App\Http\Middleware\GunakanTahunAnggaran::class])->g
     Route::get('/penetapan-up/template-sk', [PenetapanUpController::class, 'downloadTemplateSk'])->name('penetapan-up.template-sk');
     Route::get('/pencairan-gu', [PencairanGuController::class, 'index'])->name('pencairan-gu.index');
     Route::get('/pencairan-ls', [PencairanLsController::class, 'index'])->name('pencairan-ls.index');
+    Route::get('/pencairan-ls/register-pdf', [PencairanLsController::class, 'registerPdf'])->name('pencairan-ls.register-pdf');
+
+    Route::post('/rekanan', [RekananController::class, 'store'])->name('rekanan.store');
+    Route::put('/rekanan/{id}', [RekananController::class, 'update'])->name('rekanan.update');
+    Route::delete('/rekanan/{id}', [RekananController::class, 'destroy'])->name('rekanan.destroy');
+
+    Route::get('/lpj-pengeluaran', [LpjPengeluaranController::class, 'index'])->name('lpj-pengeluaran.index');
+    Route::post('/lpj-pengeluaran', [LpjPengeluaranController::class, 'store'])->name('lpj-pengeluaran.store');
+    Route::put('/lpj-pengeluaran/{id}', [LpjPengeluaranController::class, 'update'])->name('lpj-pengeluaran.update');
+    Route::delete('/lpj-pengeluaran/{id}', [LpjPengeluaranController::class, 'destroy'])->name('lpj-pengeluaran.destroy');
+    Route::post('/lpj-pengeluaran/{id}/sahkan', [LpjPengeluaranController::class, 'sahkan'])->name('lpj-pengeluaran.sahkan');
+    Route::post('/lpj-pengeluaran/{id}/batal-sahkan', [LpjPengeluaranController::class, 'batalSahkan'])->name('lpj-pengeluaran.batal-sahkan');
+    Route::get('/lpj-pengeluaran/{id}/pdf', [LpjPengeluaranController::class, 'unduhPdf'])->name('lpj-pengeluaran.pdf');
 
     Route::get('/ppd-up', [PpdUpController::class, 'index'])->name('ppd-up.index');
     Route::post('/ppd-up', [PpdUpController::class, 'store'])->name('ppd-up.store');

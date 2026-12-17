@@ -71,7 +71,7 @@ class BkuBendaharaPengeluaranController extends Controller
             $obj->id = 'ls_'.$ls->id;
             $obj->real_id = $ls->id;
             $obj->no_transaksi = $ls->nomor;
-            $obj->tanggal = $ls->tanggal_dba ?? $ls->created_at->format('Y-m-d');
+            $obj->tanggal = $ls->tanggal_spd ?? $ls->tanggal_dba ?? $ls->created_at->format('Y-m-d');
             $obj->kode_rekening = $ls->opdLs->ppdLs->kode_rekening ?? '-';
             $obj->uraian = $ls->opdLs->ppdLs->uraian ?? ('Pencairan LS - ' . $ls->kepada);
             $obj->penerimaan = $ls->jumlah_akhir; 

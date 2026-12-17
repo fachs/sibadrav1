@@ -15,6 +15,7 @@ class OpdLs extends Model
 
     protected $fillable = [
         'nomor',
+        'tanggal_opd',
         'unit_blud_id',
         'nomor_dba',
         'tanggal_dba',

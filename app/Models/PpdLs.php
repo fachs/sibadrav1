@@ -20,17 +20,28 @@ class PpdLs extends Model
         'no_rek',
         'no_sk',
         'tanggal_sk',
+        'tanggal_bayar',
         'unit_blud_id',
+        'rekanan_id',
         'tahun_anggaran',
         'kode_rekening',
+        'mode_rekening',
+        'rencana_kebutuhan_id',
         'uraian',
+        'keterangan',
+        'rekening_asal_id',
         'bank_asal',
         'kepada',
         'npwp',
         'bank_tujuan',
         'no_rek_tujuan',
         'potongan',
+        'rincian_pajak',
         'jumlah_akhir',
+    ];
+
+    protected $casts = [
+        'rincian_pajak' => 'array',
     ];
 
     public function unitBlud()
@@ -38,10 +49,13 @@ class PpdLs extends Model
         return $this->belongsTo(UnitBlud::class);
     }
 
+    public function rekanan()
+    {
+        return $this->belongsTo(Rekanan::class, 'rekanan_id');
+    }
+
     public function opdLs()
     {
         return $this->hasOne(OpdLs::class, 'ppd_ls_id');
     }
-
-
 }

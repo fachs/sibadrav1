@@ -4,8 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\OpdLs;
 use App\Models\PpdLs;
+use App\Models\SpdLs;
 use App\Models\UnitBlud;
+use App\Support\RekeningBludOptions;
+use App\Support\TahunAnggaran;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -13,70 +17,171 @@ class OpdLsController extends Controller
 {
     public function index()
     {
-
-        $user = auth()->user();
-        $isDinkes = strtolower(trim((string) $user->upt)) === 'dinas kesehatan';
-
-        $OpdLssQuery = OpdLs::where('tahun_anggaran', \App\Support\TahunAnggaran::selected())->with(['unitBlud', 'PpdLs'])->orderByDesc('id');
-        $PpdLssQuery = PpdLs::where('tahun_anggaran', \App\Support\TahunAnggaran::selected())->orderByDesc('id');
-
-        if (!$isDinkes) {
-            $unitBlud = UnitBlud::whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $user->upt))])->first();
-
-            if (!$unitBlud) {
-                $OpdLssQuery->whereRaw('1 = 0');
-                $PpdLssQuery->whereRaw('1 = 0');
-            } else {
-                $OpdLssQuery->where('unit_blud_id', $unitBlud->id);
-                $PpdLssQuery->where('unit_blud_id', $unitBlud->id);
-            }
-        }
-
-        $OpdLss = $OpdLssQuery->get();
-        $PpdLss = $PpdLssQuery->get();
-
-        return view('OPD-LS', compact('OpdLss', 'PpdLss'));
+        return redirect()->route('pencairan-ls.index', ['tab' => 'opd']);
     }
 
     public function store(Request $request)
     {
+        PpdLsController::ensureSchema();
+
         if (!auth()->user()->hasRole('Pejabat Keuangan')) {
-            return back()->withErrors(['Akses ditolak: Hanya Pejabat Keuangan yang dapat memproses OPD LS.']);
+            return back()->withErrors(['Akses ditolak: Hanya Pejabat Keuangan yang dapat memproses OPD-LS.']);
         }
 
-        $validated = $this->validateRequest($request);
-        
-        $PpdLs = PpdLs::where('tahun_anggaran', \App\Support\TahunAnggaran::selected())->findOrFail($validated['ppd_ls_id']);
+        $tahun = TahunAnggaran::selected($request);
+        $unitId = $this->resolveUnitBludIdFromUser();
 
-        $validated['unit_blud_id'] = $this->resolveUnitBludIdFromUser();
-        $validated['tahun_anggaran'] = (string) \App\Support\TahunAnggaran::selected();
-        
-        // Copy fields from PpdLs
-        $validated['bank_asal'] = $PpdLs->bank_asal;
-        $validated['jumlah'] = $PpdLs->jumlah;
-        $validated['kepada'] = $PpdLs->kepada;
-        $validated['npwp'] = $PpdLs->npwp;
-        $validated['no_rek_tujuan'] = $PpdLs->no_rek_tujuan;
-        $validated['bank_tujuan'] = $PpdLs->bank_tujuan;
-        $validated['potongan'] = $PpdLs->potongan;
-        $validated['jumlah_akhir'] = $PpdLs->jumlah_akhir;
-        
-        OpdLs::where('tahun_anggaran', \App\Support\TahunAnggaran::selected())->create($validated);
-        
+        $request->merge([
+            'nomor' => filled($request->input('nomor')) ? trim((string) $request->input('nomor')) : null,
+            'nomor_dba' => filled($request->input('nomor_dba')) ? trim((string) $request->input('nomor_dba')) : null,
+            'tanggal_dba' => filled($request->input('tanggal_dba')) ? $request->input('tanggal_dba') : null,
+        ]);
+
+        $validated = $request->validate([
+            'ppd_ls_id' => [
+                'required',
+                'integer',
+                Rule::exists('ppd_lss', 'id')->where('unit_blud_id', $unitId)->whereNull('deleted_at'),
+            ],
+            'nomor' => [
+                'nullable',
+                'string',
+                'max:100',
+                Rule::unique('opd_lss', 'nomor')->whereNull('deleted_at'),
+            ],
+            'tanggal_opd' => TahunAnggaran::dateRules(),
+            'nomor_dba' => ['nullable', 'string', 'max:100'],
+            'tanggal_dba' => ['nullable', 'date', 'after_or_equal:' . $tahun . '-01-01', 'before:' . ($tahun + 1) . '-01-01'],
+        ], [
+            'tanggal_opd.required' => 'Tanggal OPD wajib diisi.',
+        ]);
+
+        $ppdLs = PpdLs::where('tahun_anggaran', $tahun)->findOrFail($validated['ppd_ls_id']);
+
+        if (OpdLs::where('tahun_anggaran', $tahun)->where('ppd_ls_id', $ppdLs->id)->exists()) {
+            return back()->withErrors(['PPD-LS ini sudah diproses menjadi OPD-LS.']);
+        }
+
+        $nomor = $validated['nomor'] ?: $this->generateNomor($unitId, $validated['tanggal_opd'], $tahun);
+
+        OpdLs::create([
+            'nomor' => $nomor,
+            'tanggal_opd' => Carbon::parse($validated['tanggal_opd'])->toDateString(),
+            'nomor_dba' => $validated['nomor_dba'],
+            'tanggal_dba' => $validated['tanggal_dba'] ? Carbon::parse($validated['tanggal_dba'])->toDateString() : null,
+            'ppd_ls_id' => $ppdLs->id,
+            'unit_blud_id' => $unitId,
+            'tahun_anggaran' => (string) $tahun,
+            'bank_asal' => $ppdLs->bank_asal,
+            'jumlah' => $ppdLs->jumlah,
+            'kepada' => $ppdLs->kepada,
+            'npwp' => $ppdLs->npwp,
+            'no_rek_tujuan' => $ppdLs->no_rek_tujuan,
+            'bank_tujuan' => $ppdLs->bank_tujuan,
+            'potongan' => $ppdLs->potongan ?? 0,
+            'jumlah_akhir' => $ppdLs->jumlah_akhir ?? $ppdLs->jumlah,
+        ]);
+
         return redirect()->route('pencairan-ls.index', ['tab' => 'opd'])->with('success', 'OPD-LS berhasil ditambahkan.');
     }
 
-    private function validateRequest(Request $request): array
+    public function update(Request $request, $id)
     {
-        return $request->validate([
-            'nomor' => [
-                'required', 'string', 'max:100',
-                Rule::unique('opd_lss', 'nomor')->whereNull('deleted_at'),
-            ],
-            'nomor_dba' => ['required', 'string', 'max:100'],
-            'tanggal_dba' => \App\Support\TahunAnggaran::dateRules(),
-            'ppd_ls_id' => ['required', 'integer', Rule::exists('ppd_lss', 'id')->whereNull('deleted_at')],
+        PpdLsController::ensureSchema();
+
+        if (!auth()->user()->hasRole('Pejabat Keuangan')) {
+            return back()->withErrors(['Akses ditolak: Hanya Pejabat Keuangan yang dapat mengubah OPD-LS.']);
+        }
+
+        $tahun = TahunAnggaran::selected($request);
+        $unitId = $this->resolveUnitBludIdFromUser();
+        $opdLs = OpdLs::where('tahun_anggaran', $tahun)->where('unit_blud_id', $unitId)->findOrFail($id);
+
+        if (SpdLs::where('tahun_anggaran', $tahun)->where('opd_ls_id', $id)->exists()) {
+            return back()->withErrors(['Data tidak dapat diubah karena sudah diverifikasi ke SPD-LS.']);
+        }
+
+        $request->merge([
+            'nomor' => filled($request->input('nomor')) ? trim((string) $request->input('nomor')) : null,
+            'nomor_dba' => filled($request->input('nomor_dba')) ? trim((string) $request->input('nomor_dba')) : null,
+            'tanggal_dba' => filled($request->input('tanggal_dba')) ? $request->input('tanggal_dba') : null,
         ]);
+
+        $validated = $request->validate([
+            'nomor' => [
+                'nullable',
+                'string',
+                'max:100',
+                Rule::unique('opd_lss', 'nomor')->ignore($opdLs->id)->whereNull('deleted_at'),
+            ],
+            'tanggal_opd' => TahunAnggaran::dateRules(),
+            'nomor_dba' => ['nullable', 'string', 'max:100'],
+            'tanggal_dba' => ['nullable', 'date', 'after_or_equal:' . $tahun . '-01-01', 'before:' . ($tahun + 1) . '-01-01'],
+        ], [
+            'tanggal_opd.required' => 'Tanggal OPD wajib diisi.',
+        ]);
+
+        $ppdLs = $opdLs->ppdLs;
+        $nomor = $validated['nomor'] ?: ($opdLs->nomor ?: $this->generateNomor($unitId, $validated['tanggal_opd'], $tahun, $opdLs->id));
+
+        $opdLs->update([
+            'nomor' => $nomor,
+            'tanggal_opd' => Carbon::parse($validated['tanggal_opd'])->toDateString(),
+            'nomor_dba' => $validated['nomor_dba'],
+            'tanggal_dba' => $validated['tanggal_dba'] ? Carbon::parse($validated['tanggal_dba'])->toDateString() : null,
+            'bank_asal' => $ppdLs?->bank_asal ?? $opdLs->bank_asal,
+            'jumlah' => $ppdLs?->jumlah ?? $opdLs->jumlah,
+            'kepada' => $ppdLs?->kepada ?? $opdLs->kepada,
+            'npwp' => $ppdLs?->npwp ?? $opdLs->npwp,
+            'no_rek_tujuan' => $ppdLs?->no_rek_tujuan ?? $opdLs->no_rek_tujuan,
+            'bank_tujuan' => $ppdLs?->bank_tujuan ?? $opdLs->bank_tujuan,
+            'potongan' => $ppdLs?->potongan ?? ($opdLs->potongan ?? 0),
+            'jumlah_akhir' => $ppdLs?->jumlah_akhir ?? $opdLs->jumlah_akhir,
+        ]);
+
+        return redirect()->route('pencairan-ls.index', ['tab' => 'opd'])->with('success', 'OPD-LS berhasil diperbarui.');
+    }
+
+    public function destroy(Request $request, $id)
+    {
+        if (!auth()->user()->hasRole('Pejabat Keuangan')) {
+            return back()->withErrors(['Akses ditolak: Hanya Pejabat Keuangan yang dapat menghapus OPD-LS.']);
+        }
+
+        $tahun = TahunAnggaran::selected($request);
+        $unitId = $this->resolveUnitBludIdFromUser();
+        $opdLs = OpdLs::where('tahun_anggaran', $tahun)->where('unit_blud_id', $unitId)->findOrFail($id);
+
+        if (SpdLs::where('tahun_anggaran', $tahun)->where('opd_ls_id', $id)->exists()) {
+            return back()->withErrors(['Data tidak dapat dihapus karena sudah diverifikasi ke SPD-LS.']);
+        }
+
+        $opdLs->delete();
+
+        return redirect()->route('pencairan-ls.index', ['tab' => 'opd'])->with('success', 'OPD-LS berhasil dihapus dan dikembalikan ke PPD-LS.');
+    }
+
+    public function unduhSurat(Request $request, $id)
+    {
+        $opdLs = OpdLs::where('tahun_anggaran', TahunAnggaran::selected($request))->with(['unitBlud', 'ppdLs'])->findOrFail($id);
+        $user = auth()->user();
+
+        $isDinkes = strtolower(trim((string) $user->upt)) === 'dinas kesehatan';
+
+        if (!$isDinkes) {
+            $unitBlud = UnitBlud::whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $user->upt))])->first();
+
+            if (!$unitBlud || (int) $opdLs->unit_blud_id !== (int) $unitBlud->id) {
+                abort(403, 'Anda tidak memiliki akses untuk mengunduh surat ini.');
+            }
+        }
+
+        $pdf = Pdf::loadView('pdf.opd-ls', [
+            'surat' => $opdLs,
+            'user' => $user,
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download('OPD-LS-' . $user->upt . '-' . now()->format('Ymd-His') . '.pdf');
     }
 
     private function resolveUnitBludIdFromUser(): int
@@ -91,84 +196,24 @@ class OpdLsController extends Controller
         return (int) $unitBlud->id;
     }
 
-    public function update(Request $request, $id)
+    private function generateNomor(int $unitId, string $tanggalOpd, int $tahun, ?int $ignoreId = null): string
     {
-        if (!auth()->user()->hasRole('Pejabat Keuangan')) {
-            return back()->withErrors(['Akses ditolak: Hanya Pejabat Keuangan yang dapat memproses OPD LS.']);
-        }
+        $roman = RekeningBludOptions::romanMonth($tanggalOpd);
+        $unitCode = '9999' . str_pad((string) $unitId, 8, '0', STR_PAD_LEFT);
+        $seq = OpdLs::withTrashed()
+            ->where('unit_blud_id', $unitId)
+            ->where('tahun_anggaran', $tahun)
+            ->count() + 1;
 
-        $OpdLs = OpdLs::where('tahun_anggaran', \App\Support\TahunAnggaran::selected())->findOrFail($id);
+        do {
+            $candidate = sprintf('%04d/OPD-LS/%s/%s/%d', $seq, $roman, $unitCode, $tahun);
+            $exists = OpdLs::withTrashed()
+                ->where('nomor', $candidate)
+                ->when($ignoreId, fn ($q) => $q->where('id', '<>', $ignoreId))
+                ->exists();
+            $seq++;
+        } while ($exists);
 
-        if (\App\Models\SpdLs::where('tahun_anggaran', \App\Support\TahunAnggaran::selected())->where('opd_ls_id', $id)->exists()) {
-            return back()->withErrors(['Data tidak dapat diubah karena sudah diverifikasi ke SPD LS.']);
-        }
-
-        $validated = $request->validate([
-            'nomor' => [
-                'required', 'string', 'max:100',
-                Rule::unique('opd_lss', 'nomor')->ignore($OpdLs->id)->whereNull('deleted_at'),
-            ],
-            'nomor_dba' => ['required', 'string', 'max:100'],
-            'tanggal_dba' => \App\Support\TahunAnggaran::dateRules(),
-            'ppd_ls_id' => ['required', 'integer', Rule::exists('ppd_lss', 'id')->whereNull('deleted_at')],
-        ]);
-
-        $PpdLs = PpdLs::where('tahun_anggaran', \App\Support\TahunAnggaran::selected())->findOrFail($validated['ppd_ls_id']);
-        
-        $validated['bank_asal'] = $PpdLs->bank_asal;
-        $validated['jumlah'] = $PpdLs->jumlah;
-        $validated['kepada'] = $PpdLs->kepada;
-        $validated['npwp'] = $PpdLs->npwp;
-        $validated['no_rek_tujuan'] = $PpdLs->no_rek_tujuan;
-        $validated['bank_tujuan'] = $PpdLs->bank_tujuan;
-        $validated['potongan'] = $PpdLs->potongan;
-        $validated['jumlah_akhir'] = $PpdLs->jumlah_akhir;
-
-        $OpdLs->update($validated);
-
-        return redirect()->route('pencairan-ls.index', ['tab' => 'opd'])->with('success', 'OPD-LS berhasil diperbarui.');
-    }
-
-    public function destroy($id)
-    {
-        if (!auth()->user()->hasRole('Pejabat Keuangan')) {
-            return back()->withErrors(['Akses ditolak: Hanya Pejabat Keuangan yang dapat memproses OPD LS.']);
-        }
-
-        $OpdLs = OpdLs::where('tahun_anggaran', \App\Support\TahunAnggaran::selected())->findOrFail($id);
-
-        if (\App\Models\SpdLs::where('tahun_anggaran', \App\Support\TahunAnggaran::selected())->where('opd_ls_id', $id)->exists()) {
-            return back()->withErrors(['Data tidak dapat dihapus karena sudah diverifikasi ke SPD LS.']);
-        }
-
-        $OpdLs->delete();
-
-        return redirect()->route('pencairan-ls.index', ['tab' => 'opd'])->with('success', 'OPD-LS berhasil dihapus.');
-    }
-
-    public function unduhSurat($id)
-    {
-        $OpdLs = OpdLs::where('tahun_anggaran', \App\Support\TahunAnggaran::selected())->with('unitBlud')->findOrFail($id);
-        $user = auth()->user();
-
-        $isDinkes = strtolower(trim((string) $user->upt)) === 'dinas kesehatan';
-
-        if (!$isDinkes) {
-            $unitBlud = UnitBlud::whereRaw('LOWER(nama) = ?', [strtolower(trim((string) $user->upt))])->first();
-
-            if (!$unitBlud || (int) $OpdLs->unit_blud_id !== (int) $unitBlud->id) {
-                abort(403, 'Anda tidak memiliki akses untuk mengunduh surat ini.');
-            }
-        }
-
-        $data = [
-            'surat' => $OpdLs,
-            'user' => $user,
-        ];
-
-        $pdf = Pdf::loadView('pdf.OPD-LS', $data)->setPaper('a4', 'portrait');
-        $filename = 'OPD-LS-' . $user->upt . '-' . now()->format('Ymd-His') . '.pdf';
-
-        return $pdf->download($filename);
+        return $candidate;
     }
 }
